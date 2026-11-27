@@ -460,7 +460,7 @@ export function SendPage() {
                 <strong>The relayer locks it</strong> in an escrow with no owner, and pays the gas.
               </li>
               <li>
-                <strong>A filler delivers on QIE</strong>, with gas for you included.
+                <strong>A filler delivers on QIE</strong>, with gas for you if you want it.
               </li>
               <li>
                 <strong>Your browser claims</strong> once every endpoint agrees. If nothing arrives, the USDC refunds.

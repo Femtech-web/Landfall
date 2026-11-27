@@ -229,6 +229,14 @@ Try in order, and record the exchange or route, network label, fees, minimum, an
 
 **Expected:** native QIE balance ≥ 20 at the filler address. **This blocks** B3's mint step and every fill.
 
+**Status (2026-11-27).** The full field notes are in [`docs/results/baseline/2026-11-27-getting-qie-gas.md`](../results/baseline/2026-11-27-getting-qie-gas.md).
+- **Route 1 (MEXC).** Account, KYC and 2FA are done, and MEXC supports native QIE deposits (20 confirmations). Withdrawals are blocked for 24 hours after a password change.
+- **Route 2 (BSC), verified on-chain as a backup:**
+  - the PancakeSwap v2 wQIE/USDT pair holds 773 USDT and 4,842 wQIE;
+  - BSC's 23,456 wQIE supply is backed by 23,463.5 native QIE locked on QIE (`0x1e41…e897`);
+  - the bridge processed 9 events in the last 90 hours.
+- **Route 3.** Ask QIE for a small mainnet gas allocation; the draft is under B6. No public mainnet gas program was found.
+
 ## B3: official onboarding journey (owner executes, $10–20)
 
 Measured against the same starting asset and outcome Landfall targets: **USDC on Base → pay a `.qie` name**. Run it from the filler EOA so the QUSDC becomes starting inventory. Record every signature, network switch, gas balance needed, fee and timestamp.
@@ -247,6 +255,14 @@ Measured against the same starting asset and outcome Landfall targets: **USDC on
 **Output:** a measured table (signatures, chains, gas tokens, fees, minutes) under `docs/results/baseline/`, with every transaction hash. Measured values stay separate from Landfall's targets until Landfall's own runs exist.
 
 ## B6: outreach (drafts)
+
+**QIE: a small mainnet gas allocation** (developer Telegram, Discord or info@qie.digital)
+
+> Hi QIE team. We're building Landfall for Hackathon 3.0: users holding USDC on Base sign once and arrive on QIE with QUSDC **and** gas, pay a QIE ID, or pay an Imole installment. It's live on testnet with recorded runs, and the mainnet Stage 1 deployment is next.
+>
+> Our filler needs about 20 QIE on mainnet to deploy and to fund the gas it delivers to users. Users pay for that gas in the fee; nothing is subsidized. Getting it ourselves has been slow: QIE isn't on Bybit, MEXC holds withdrawals for 24 h after a password change, and the BSC route needs BNB, a swap and a bridge. That is exactly the onboarding gap Landfall closes for everyone else.
+>
+> Could you send a small allocation to `0xa1185f9266AB006501D7809d71741cD6b00fA04d`? Happy to share the repo and evidence. Thank you!
 
 **Imole** (`Onegeex/IMOLE`, GitHub issue or X):
 > We're building Landfall for QIE Hackathon 3.0: one signature with USDC on Base completes an action on QIE. Your `ImolePAYG.pay` accepts payment from any address, so we built an adapter that pays a plan installment from Base (fork-tested against your live plan 1). Could we make one real $1 payment to a plan you choose, with your consent, and cite it in both submissions? We won't create plans or activity in your contract ourselves.

@@ -178,6 +178,14 @@ export function EvidencePage() {
             </p>
           </div>
           <div>
+            <h3>Field notes: getting QIE for gas (2026-11-27)</h3>
+            <p className={styles.muted}>
+              Starting from a funded Bybit account, the project owner tried to put 20 QIE on QIE mainnet. QIE isn't listed on Bybit, so it took a second exchange, KYC
+              and 2FA. Then a 24-hour withdrawal hold. The backup goes through BSC: BNB for gas, a swap in a $1.5k pool, and QIE's token bridge (verified on-chain:
+              23,463 QIE locked backs all 23,456 wQIE). QIE/USDT trades $216 a day on its busiest exchange. Landfall's gas drop exists because of this.
+            </p>
+          </div>
+          <div>
             <h3>Landfall Stage 1 live loop</h3>
             <p className={styles.muted}>Arrive, Pay a QIE ID and an Imole installment on mainnet, capped at 2 USDC per intent. Not yet run: nothing here is claimed until it is.</p>
           </div>
