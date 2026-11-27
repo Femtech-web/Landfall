@@ -1,0 +1,72 @@
+.panel {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--rule);
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.default {
+  background: var(--surface);
+  box-shadow: var(--shadow-sheet);
+}
+
+.sunken {
+  background: var(--paper-sunken);
+}
+
+.night {
+  background: var(--night);
+  border-color: var(--night-rule);
+  color: var(--night-ink);
+}
+
+.stat {
+  display: grid;
+  gap: 4px;
+}
+
+.value {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.sea {
+  color: var(--sea);
+}
+
+.signal {
+  color: var(--signal);
+}
+
+.statLabel {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--rule);
+  font-size: var(--text-sm);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row dt {
+  color: var(--ink-3);
+}
+
+.row dd {
+  margin: 0;
+  text-align: right;
+  color: var(--ink);
+  font-weight: 550;
+  min-width: 0;
+}

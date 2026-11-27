@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Landfall widget demo</title>
+    <style>
+      :root { color-scheme: light; }
+      body { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; background: #f6f3ff; color: #1c1530; }
+      main { max-width: 980px; margin: 0 auto; padding: 48px 16px; display: grid; grid-template-columns: 1fr minmax(0, 480px); gap: 40px; align-items: start; }
+      h1 { font-size: 34px; line-height: 1.1; margin: 8px 0 12px; }
+      .tag { font: 12px ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #6b5ca5; }
+      .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px -18px rgba(40, 20, 90, 0.4); }
+      #log { font: 12px/1.6 ui-monospace, monospace; background: #1c1530; color: #e8e2ff; border-radius: 12px; padding: 12px; min-height: 80px; white-space: pre-wrap; }
+      @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div>
+        <p class="tag">Example QIE merchant (sandbox)</p>
+        <h1>Invoice INV-0042 · 1.00 USDC</h1>
+        <p>This page is a stand-in for a QIE application. It knows nothing about bridges or gas: it adds one script tag and one element, then listens for events.</p>
+        <div class="card">
+          <p class="tag">Events from the widget</p>
+          <div id="log">waiting…</div>
+        </div>
+      </div>
+      <landfall-pay network="testnet" kind="action" adapter="TestMerchantAdapter" invoice="INV-0042" amount="1" lock></landfall-pay>
+    </main>
+    <script src="/widget/v1.js"></script>
+    <script>
+      const log = document.getElementById("log");
+      const write = (line) => (log.textContent = (log.textContent === "waiting…" ? "" : log.textContent) + line + "\n");
+      document.addEventListener("landfall:submitted", (e) => write(`submitted ${e.detail.id.slice(0, 10)}…`));
+      document.addEventListener("landfall:status", (e) => write(`status ${e.detail.phase}${e.detail.outcome ? ` (${e.detail.outcome})` : ""}`));
+    </script>
+  </body>
+</html>

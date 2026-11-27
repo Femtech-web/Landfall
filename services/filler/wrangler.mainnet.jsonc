@@ -1,0 +1,14 @@
+// The mainnet filler/relayer/keeper on Cloudflare. Deploy with scripts/deploy/filler-cloudflare.sh mainnet, which
+// injects deployments/mainnet/*.json and uploads the keys from .secrets/ as Worker secrets.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "landfall-filler-mainnet",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "FILLER", "class_name": "FillerNode" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FillerNode"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "NETWORK": "mainnet", "TICK_MS": "3000", "ALLOWED_ORIGINS": "*" }
+}

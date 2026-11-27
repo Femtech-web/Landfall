@@ -1,0 +1,26 @@
+suite:   base-source-escrow
+commit:  uncommitted
+block:   62693026
+forge:   forge Version: 1.4.4-stable
+
+[PASS] test_anySubmitter_producesTheSameLock() (gas: 320316)
+[PASS] test_claim_atExpiry_fails() (gas: 317733)
+[PASS] test_claim_withSecret_paysFillerPayout() (gas: 312893)
+[PASS] test_claim_wrongSecret_fails() (gas: 317738)
+[PASS] test_depositor_canCancelBeforeSubmission() (gas: 294914)
+[PASS] test_frontRun_asTransferWithAuthorization_fails() (gas: 74209)
+[PASS] test_frontRun_receiveWithAuthorizationDirectly_fails() (gas: 60604)
+[PASS] test_lock_afterLockDeadline_fails() (gas: 249439)
+[PASS] test_lock_pullsExactlyTheSignedIntent() (gas: 327295)
+[PASS] test_lock_rejectsBadWindows() (gas: 56330)
+[PASS] test_lock_rejectsEveryTamperedField() (gas: 2747405)
+[PASS] test_lock_rejectsOverCap() (gas: 54122)
+[PASS] test_lock_rejectsWrongChainOrEscrow() (gas: 77092)
+[PASS] test_lock_smartWalletDepositor() (gas: 645886)
+[PASS] test_lock_smartWalletDepositor_wrongOwnerFails() (gas: 597242)
+[PASS] test_refund_beforeExpiry_fails() (gas: 317322)
+[PASS] test_refund_byDepositor_paysNoTip() (gas: 285683)
+[PASS] test_refund_byStranger_paysCappedTip() (gas: 322531)
+[PASS] test_resubmission_isRejected() (gas: 324018)
+[PASS] test_terminalStates_areFinal() (gas: 314910)
+Suite result: ok. 20 passed; 0 failed; 0 skipped; finished in 833.13ms (147.07ms CPU time)

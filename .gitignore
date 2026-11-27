@@ -1,0 +1,41 @@
+# ---- secrets and local configuration: never committed ----
+.env
+.env.*
+!.env.example
+.secrets/
+*.key
+*.pem
+*.secret
+**/keys/*.json
+
+# ---- never-public material ----
+research/
+reports/
+measurements/
+brief*.md
+*_brief*.md
+*.private.*
+
+# ---- third-party references (read-only, fetched by scripts) ----
+third_party/*
+!third_party/README.md
+
+# ---- build output ----
+contracts/evm/out/
+contracts/evm/cache/
+contracts/evm/broadcast/*/31337/
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+
+# ---- OS / editor ----
+.DS_Store
+.idea/
+.vscode/
+
+# ---- service state ----
+services/*/data/
+.vercel
+.env*

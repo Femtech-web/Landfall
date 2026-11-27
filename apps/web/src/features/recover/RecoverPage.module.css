@@ -1,0 +1,138 @@
+.page {
+  padding-top: var(--space-7);
+}
+
+.header {
+  margin-bottom: var(--space-6);
+  max-width: 720px;
+}
+
+.header h1 {
+  font-size: var(--text-3xl);
+  margin: 10px 0 12px;
+}
+
+.lede {
+  color: var(--ink-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.grid > section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.h2 {
+  font-size: var(--text-xl);
+  margin-top: 6px;
+}
+
+.muted {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.drop {
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  text-align: center;
+  padding: 36px 16px;
+  border: 1.5px dashed var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color 140ms, background 140ms;
+}
+
+.drop strong {
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+
+.drop:hover,
+.dropOver {
+  border-color: var(--ink);
+  background: var(--surface-raised);
+}
+
+.drop:focus-within {
+  box-shadow: var(--focus);
+}
+
+.searchRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.searchRow > button {
+  height: 44px;
+}
+
+.results {
+  display: grid;
+  gap: 8px;
+}
+
+.lock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.lock > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.lockMeta {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.lockActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cli {
+  margin-top: var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.cli pre {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--night);
+  color: var(--night-ink);
+  font-size: var(--text-xs);
+  line-height: 1.8;
+}
+
+@media (max-width: 900px) {
+  .grid,
+  .cli {
+    grid-template-columns: 1fr;
+  }
+}

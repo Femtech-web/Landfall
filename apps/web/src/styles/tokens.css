@@ -1,0 +1,73 @@
+/*
+ * Landfall design tokens. The palette is a nautical chart: paper, ink, a signal-flag vermilion for action, sea teal
+ * for arrival, brass for anything still under way.
+ */
+:root {
+  --paper: #f4efe4;
+  --paper-sunken: #ebe4d5;
+  --surface: #fbf8f2;
+  --surface-raised: #fffdf9;
+  --ink: #0c1a2b;
+  --ink-2: #33414f;
+  --ink-3: #66717d;
+  --ink-4: #949ba2;
+  --rule: #ddd4c1;
+  --rule-strong: #c2b69d;
+
+  --signal: #e0452a;
+  --signal-strong: #bf3519;
+  --signal-tint: #fbe2d9;
+  --sea: #0e5c61;
+  --sea-bright: #13807f;
+  --sea-tint: #d9eae6;
+  --brass: #9c6f14;
+  --brass-tint: #f4e6c4;
+  --danger: #b0261b;
+  --danger-tint: #f8dcd7;
+
+  --night: #0a1520;
+  --night-2: #13212f;
+  --night-rule: #253545;
+  --night-ink: #e9e3d6;
+  --night-ink-2: #9fa9b2;
+
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, sans-serif;
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.125rem;
+  --text-3xl: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
+  --text-hero: clamp(2.7rem, 1.3rem + 5vw, 5.4rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --shadow-sheet: 0 1px 0 rgba(12, 26, 43, 0.04), 0 1px 2px rgba(12, 26, 43, 0.06), 0 8px 24px -12px rgba(12, 26, 43, 0.18);
+  --shadow-lift: 0 1px 0 rgba(12, 26, 43, 0.05), 0 12px 32px -14px rgba(12, 26, 43, 0.32);
+  --focus: 0 0 0 3px rgba(224, 69, 42, 0.28);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --content: 1180px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --header-h: 64px;
+}

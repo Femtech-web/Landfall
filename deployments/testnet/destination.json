@@ -1,0 +1,19 @@
+{
+  "adapterNames": [
+    "TestMerchantAdapter",
+    "TestRejectingAdapter"
+  ],
+  "adapters": [
+    "0xBAF73faBCCFAc60e4B4F923710515f1E76fB8701",
+    "0x56490e01fec608E56B830AFB5B8caC2e3ff7422B"
+  ],
+  "chainId": 1983,
+  "destinationExecutor": "0x63300E1a7da605dC961D43810F25E3489802f29e",
+  "freeIds": "0x814b14BAdE84d283f6c22677Ad424f581fb92940",
+  "minClaimWindow": 120,
+  "minSettlementGap": 600,
+  "network": "testnet",
+  "paidIds": "0x35Ce2E5d44261Acd8be74d4F91775B545DE8461F",
+  "qusdc": "0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716",
+  "testnet": true
+}

@@ -1,0 +1,53 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.28"
+# QIE mainnet rejects Cancun opcodes (TSTORE/TLOAD/MCOPY: "invalid opcode"); PUSH0 works. One target for every chain.
+evm_version = "shanghai"
+via_ir = true
+optimizer = true
+optimizer_runs = 10_000
+bytecode_hash = "none"
+cbor_metadata = false
+fs_permissions = [{ access = "read-write", path = "../../deployments" }, { access = "read-write", path = "../../docs/results" }, { access = "read-write", path = "../../fixtures" }]
+
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]
+
+[profile.default.fuzz]
+runs = 512
+
+[profile.default.invariant]
+runs = 256
+depth = 64
+fail_on_revert = false
+
+[profile.ci.fuzz]
+runs = 5_000
+
+[profile.ci.invariant]
+runs = 1_000
+depth = 128
+
+[rpc_endpoints]
+base = "${BASE_RPC_URL}"
+arbitrum = "${ARBITRUM_RPC_URL}"
+ethereum = "${ETHEREUM_RPC_URL}"
+qie = "${QIE_RPC_URL}"
+
+[fmt]
+line_length = 120
+tab_width = 4
+bracket_spacing = false
+int_types = "long"
+quote_style = "double"
+number_underscore = "thousands"
+
+[lint]
+# Public immutables are part of the SDK-facing API (token(), maxAmount(), ...), so they stay camelCase.
+exclude_lints = ["screaming-snake-case-immutable"]

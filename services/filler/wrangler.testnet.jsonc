@@ -1,0 +1,14 @@
+// The testnet filler/relayer/keeper on Cloudflare. Deploy with scripts/deploy/filler-cloudflare.sh testnet, which
+// injects deployments/testnet/*.json and uploads the keys from .secrets/ as Worker secrets.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "landfall-filler-testnet",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "FILLER", "class_name": "FillerNode" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FillerNode"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "NETWORK": "testnet", "TICK_MS": "3000", "ALLOWED_ORIGINS": "*" }
+}

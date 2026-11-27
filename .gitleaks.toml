@@ -1,0 +1,13 @@
+# gitleaks configuration (used by .githooks/pre-commit).
+title = "landfall"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public test fixtures"
+regexTarget = "line"
+paths = [
+  # Recorded fork-test results contain only public block numbers, addresses and test names.
+  '''docs/results/.*\.txt$''',
+]

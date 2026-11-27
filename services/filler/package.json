@@ -1,0 +1,28 @@
+{
+  "name": "@landfall/filler",
+  "version": "0.1.0",
+  "description": "Landfall filler, relayer and keeper: quotes, submits Base locks, fills on QIE, redeems revealed secrets, refunds and resubmits.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "1.19.6",
+    "@landfall/protocol": "workspace:*",
+    "@landfall/sdk": "workspace:*",
+    "hono": "4.10.7",
+    "viem": "2.58.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261112.1",
+    "@landfall/testkit": "workspace:*",
+    "@types/node": "22.20.7",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7",
+    "wrangler": "4.161.0"
+  }
+}

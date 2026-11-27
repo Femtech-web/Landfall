@@ -1,0 +1,121 @@
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sounding {
+  fill: var(--rule-strong);
+  opacity: 0.55;
+}
+
+.coast path {
+  fill: none;
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+
+.coast path:nth-child(even) {
+  opacity: 0.55;
+}
+
+.port {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  fill: var(--ink-3);
+}
+
+.track {
+  fill: none;
+  stroke: var(--rule-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+
+.progress {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.landed .progress {
+  stroke: var(--sea);
+}
+
+.unwinding .progress {
+  stroke: var(--brass);
+}
+
+.marker {
+  fill: var(--surface-raised);
+  stroke: var(--rule-strong);
+  stroke-width: 2;
+  transition: fill 300ms, stroke 300ms;
+}
+
+.done .marker {
+  fill: var(--signal);
+  stroke: var(--signal);
+}
+
+.landed .done .marker {
+  fill: var(--sea);
+  stroke: var(--sea);
+}
+
+.unwinding .done .marker {
+  fill: var(--brass);
+  stroke: var(--brass);
+}
+
+.current .marker {
+  fill: var(--surface-raised);
+  stroke: var(--signal);
+}
+
+.pulse {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse 1.6s var(--ease-out) infinite;
+}
+
+.label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink-3);
+}
+
+.done .label,
+.current .label {
+  fill: var(--ink);
+}
+
+.flag {
+  fill: var(--signal);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.compact .label {
+  display: none;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}

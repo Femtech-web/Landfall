@@ -1,0 +1,11 @@
+{
+  "chainId": 84532,
+  "maxAmount": 50000000,
+  "maxLockDuration": 86400,
+  "maxOpen": 1000000000,
+  "minClaimWindow": 120,
+  "minSettlementGap": 600,
+  "network": "testnet",
+  "sourceEscrow": "0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716",
+  "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+}

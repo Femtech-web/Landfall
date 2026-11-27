@@ -1,0 +1,21 @@
+{
+  "name": "@landfall/testkit",
+  "version": "0.1.0",
+  "description": "Shared test harness: local anvil chains, misbehaving JSON-RPC proxies, and Landfall deployments for integration tests.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@landfall/protocol": "workspace:*",
+    "viem": "2.58.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

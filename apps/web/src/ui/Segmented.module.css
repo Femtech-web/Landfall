@@ -1,0 +1,75 @@
+.group {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--paper-sunken);
+  border: 1px solid var(--rule);
+}
+
+.option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  border-radius: calc(var(--radius) - 3px);
+  color: var(--ink-3);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 160ms var(--ease-out);
+}
+
+.option:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.option:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.active {
+  color: var(--ink);
+}
+
+.indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sheet);
+}
+
+.label,
+.detail {
+  position: relative;
+}
+
+.detail {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
+.sm .option {
+  height: 30px;
+  font-size: var(--text-sm);
+}
+
+.md .option {
+  height: 40px;
+  font-size: var(--text-base);
+}
+
+.lg .option {
+  min-height: 60px;
+  padding: 8px 6px;
+  font-size: var(--text-md);
+}

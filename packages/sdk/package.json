@@ -1,0 +1,25 @@
+{
+  "name": "@landfall/sdk",
+  "version": "0.1.0",
+  "description": "Landfall client: build, authorize, track, settle and recover intents from the depositor's side.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@landfall/protocol": "workspace:*",
+    "viem": "2.58.7"
+  },
+  "devDependencies": {
+    "@landfall/testkit": "workspace:*",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

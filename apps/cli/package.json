@@ -1,0 +1,22 @@
+{
+  "name": "@landfall/cli",
+  "version": "0.1.0",
+  "description": "Landfall from the command line: send an intent, finish or unwind one from a recovery file, find and refund locks by address. Needs no Landfall frontend or service except to quote and fill.",
+  "private": true,
+  "type": "module",
+  "bin": { "landfall": "./src/main.ts" },
+  "scripts": {
+    "landfall": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@landfall/protocol": "workspace:*",
+    "@landfall/sdk": "workspace:*",
+    "viem": "2.58.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Pre-commit guard: refuses commits that contain secrets (gitleaks) or never-public paths.
+# Enable once per clone:  make hooks
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks not found (https://github.com/gitleaks/gitleaks); refusing to commit." >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+
+blocked=$(git diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '^(\.secrets/|research/|reports/|measurements/|(.*/)?brief[^/]*\.md$|(.*/)?[^/]*_brief[^/]*\.md$|(.*/)?\.env$|(.*/)?\.env\.)' \
+  | grep -Ev '(^|/)\.env\.example$' || true)
+if [ -n "$blocked" ]; then
+  echo "pre-commit: refusing never-public paths:" >&2
+  echo "$blocked" >&2
+  exit 1
+fi

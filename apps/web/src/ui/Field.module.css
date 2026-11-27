@@ -1,0 +1,81 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+
+.control:focus-within {
+  border-color: var(--ink);
+  box-shadow: var(--focus);
+}
+
+.control input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: var(--text-md);
+}
+
+.control input::placeholder {
+  color: var(--ink-4);
+}
+
+.large {
+  height: 64px;
+}
+
+.large input {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-base) !important;
+}
+
+.suffix {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.invalid {
+  border-color: var(--danger);
+}
+
+.hint,
+.error {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.error {
+  color: var(--danger);
+}

@@ -1,0 +1,43 @@
+.callout {
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  border-left-width: 3px;
+  padding: 12px 14px;
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.title {
+  font-weight: 650;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.title:only-child {
+  margin: 0;
+}
+
+.body {
+  display: grid;
+  gap: 6px;
+}
+
+.info {
+  border-left-color: var(--ink);
+}
+
+.warn {
+  border-left-color: var(--brass);
+  background: color-mix(in srgb, var(--brass-tint) 45%, var(--surface));
+}
+
+.danger {
+  border-left-color: var(--danger);
+  background: color-mix(in srgb, var(--danger-tint) 55%, var(--surface));
+}
+
+.success {
+  border-left-color: var(--sea);
+  background: color-mix(in srgb, var(--sea-tint) 55%, var(--surface));
+}

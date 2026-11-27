@@ -1,0 +1,18 @@
+# A Vercel CLI deploy uploads the working tree: never send keys, local state or heavy build inputs.
+.secrets/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+research/
+reports/
+measurements/
+third_party/
+services/*/data/
+contracts/evm/lib/
+contracts/evm/out/
+contracts/evm/cache/
+contracts/evm/broadcast/
+node_modules/
+**/dist/

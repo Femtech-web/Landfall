@@ -1,0 +1,22 @@
+{
+  "name": "@landfall/protocol",
+  "version": "0.1.0",
+  "description": "Landfall intent schema, hashing and authorization encoding, byte-for-byte equal to the contracts.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "viem": "2.58.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

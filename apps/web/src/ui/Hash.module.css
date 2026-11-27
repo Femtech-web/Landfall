@@ -1,0 +1,39 @@
+.hash {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.hash a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--rule-strong);
+}
+
+.hash a:hover {
+  color: var(--signal-strong);
+  border-bottom-color: var(--signal);
+}
+
+.copy {
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  cursor: pointer;
+}
+
+.copy:hover {
+  color: var(--ink);
+}
