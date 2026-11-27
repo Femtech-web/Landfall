@@ -53,7 +53,7 @@ export class FillerNode extends DurableObject<Env> {
       market: new LiveMarket({ log }),
       log,
     });
-    this.api = createApi(this.engine, config, (env.ALLOWED_ORIGINS ?? "*").split(","));
+    this.api = createApi(this.engine, config, (env.ALLOWED_ORIGINS ?? "*").split(","), log);
     this.tickMs = Number(env.TICK_MS ?? 3_000);
   }
 

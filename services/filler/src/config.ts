@@ -12,10 +12,10 @@ export interface Policy {
   marginBps: bigint;
   minMargin: bigint;
   /**
-   * Moving repaid USDC from Base back to QUSDC on QIE (Base → Ethereum → QIE bridge → vault) costs Ethereum gas per
-   * batch, about $1 at today's prices; spread over a batch of about $400 that is 0.25%.
+   * The USDC (6 decimals) moved per rebalancing cycle (Base → Ethereum → QIE bridge → vault). Each intent pays its
+   * share of one cycle's live gas cost. Stage 1 moves small batches, so the share is set honestly small.
    */
-  rebalanceBps: bigint;
+  rebalanceBatch: bigint;
   /** Network costs are quoted at this share (basis points) of the live estimate, for moves before the fill. */
   costSafetyBps: bigint;
   minAmount: bigint;
@@ -25,6 +25,8 @@ export interface Policy {
   /** Bounds on the one-time claim key's grant, which is sized from the destination chain's live gas price. */
   minClaimantGas: bigint;
   maxClaimantGas: bigint;
+  /** Bounds on the refund tip, which is sized from the refund's live gas cost (see pricing.ts). */
+  minRefundTip: bigint;
   maxRefundTip: bigint;
   maxActionGas: bigint;
   /** Durations in seconds applied from the moment the depositor prepares (see the SDK's Quote). */
@@ -44,9 +46,9 @@ export interface Keys {
   operator: Hex;
 }
 
-const PRICING = { marginBps: 10n, minMargin: 2_000n, rebalanceBps: 25n, costSafetyBps: 15_000n } as const;
+const PRICING = { marginBps: 10n, minMargin: 2_000n, rebalanceBatch: 25_000_000n, costSafetyBps: 15_000n } as const;
 
-const POLICIES: Record<"testnet" | "mainnet", Policy> = {
+export const POLICIES: Record<"testnet" | "mainnet", Policy> = {
   // Short windows (the testnet escrow enforces minClaimWindow 2 min, minSettlementGap 10 min) so refunds finish fast.
   // Fees are priced exactly as on mainnet; only the claim grant follows QIE testnet's own gas price.
   testnet: {
@@ -56,6 +58,7 @@ const POLICIES: Record<"testnet" | "mainnet", Policy> = {
     gasDrop: 10_000_000_000_000_000n,
     minClaimantGas: 100_000_000_000_000n,
     maxClaimantGas: 10_000_000_000_000_000n,
+    minRefundTip: 2_000n,
     maxRefundTip: 50_000n,
     maxActionGas: 500_000n,
     windows: { lock: 300, fill: 300, claim: 600, settlementGap: 660 },
@@ -64,11 +67,13 @@ const POLICIES: Record<"testnet" | "mainnet", Policy> = {
   // Stage 1: matches the mainnet escrow's caps ($2 per intent) and windows (10 min lock, 25 min claim, 3 h settlement).
   mainnet: {
     ...PRICING,
-    minAmount: 500_000n,
+    // 0.2 USDC: small enough for a public demo payment (Imole's demo kit invites about 1 QIE, ≈ $0.16).
+    minAmount: 200_000n,
     maxAmount: 2_000_000n,
     gasDrop: 20_000_000_000_000_000n,
     minClaimantGas: 500_000_000_000_000n,
     maxClaimantGas: 5_000_000_000_000_000n,
+    minRefundTip: 2_000n,
     maxRefundTip: 50_000n,
     maxActionGas: 500_000n,
     windows: { lock: 600, fill: 300, claim: 1_500, settlementGap: 10_800 },

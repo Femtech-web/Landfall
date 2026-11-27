@@ -216,6 +216,11 @@ Then B2, B3 and B7 on mainnet.
 - **Reveal scanner.** With endpoints at different heads, the cursor could skip a block. The scanners now trail the head by 3 blocks, and settled fills are reconciled by id.
 - **CORS.** Hono matched `["*"]` literally, which blocked browsers. An API test now covers it.
 - **Browser fetch.** The SDK called a detached `fetch`, which browsers reject.
+- **Mainnet ledger.** QIE mainnet receipts omit `effectiveGasPrice` for legacy transactions, so the filler stored no gas price and `/v1/economics` failed. It now falls back to the transaction's own price and repairs older records (`docs/results/mainnet/2026-11-27-stage1.md`).
+- **Gas for someone else's Arrive** (found by building Sureword on the public widget, 2026-11-27).
+  - An Arrive to another address sent its QUSDC to the recipient, but the QIE for gas went back to the sender (`gasDropTo` was the fallback recipient). The recipient, who needs the gas, got none.
+  - Fix: in the SDK, an Arrive's gas now goes to its recipient by default, with an explicit `gasDropTo` override. Contracts are unchanged: the executor never reverts on a native send and holds a refused one for the recipient to pull.
+  - The SDK test fails without the fix.
 
 ## B2: acquire native QIE (owner executes)
 

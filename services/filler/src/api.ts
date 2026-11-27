@@ -5,11 +5,11 @@ import { cors } from "hono/cors";
 import type { Hex } from "viem";
 
 import type { NetworkConfig } from "./config.js";
-import type { Engine } from "./engine.js";
+import type { Engine, Logger } from "./engine.js";
 import { Rejected } from "./policy.js";
 
 /** The public HTTP API the SDK's HttpRelayer and the web app talk to. Bigints travel as {"$bigint": "..."}. */
-export function createApi(engine: Engine, config: NetworkConfig, allowedOrigins: string[] = ["*"]) {
+export function createApi(engine: Engine, config: NetworkConfig, allowedOrigins: string[] = ["*"], log?: Logger) {
   const app = new Hono();
   // Hono matches array entries literally, so a wildcard must be passed as the string "*".
   app.use("/v1/*", cors({ origin: allowedOrigins.includes("*") ? "*" : allowedOrigins }));
@@ -17,8 +17,9 @@ export function createApi(engine: Engine, config: NetworkConfig, allowedOrigins:
   const json = (body: unknown, status = 200) =>
     new Response(toJson(body), { status, headers: { "content-type": "application/json" } });
 
-  app.onError((error) => {
+  app.onError((error, c) => {
     if (error instanceof Rejected) return json({ error: error.message }, 422);
+    log?.("api.error", { path: c.req.path, error: String(error).split("\n")[0] });
     return json({ error: "internal error" }, 500);
   });
 
@@ -40,6 +41,8 @@ export function createApi(engine: Engine, config: NetworkConfig, allowedOrigins:
   );
 
   app.post("/v1/quote", async (c) => json(await engine.quote(fromJson<QuoteRequest>(await c.req.text()))));
+
+  app.get("/v1/economics", async () => json(await engine.economics()));
 
   app.post("/v1/intents", async (c) => {
     const body = fromJson<{ intent: Intent; signature: Hex; actionData?: Hex }>(await c.req.text());

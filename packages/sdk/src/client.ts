@@ -60,6 +60,8 @@ export interface PrepareRequest {
   acceptFallback: boolean;
   /** Have QIE delivered for gas, paid for in the fee. Defaults to true for Arrive, false otherwise. */
   gasDrop?: boolean;
+  /** Where that QIE goes. Defaults to an Arrive's recipient, who acts on QIE next; otherwise the fallback recipient. */
+  gasDropTo?: Address;
 }
 
 export interface StepResult {
@@ -138,7 +140,7 @@ export class LandfallClient {
         token: this.config.qusdc,
         amountOut: quote.amountOut,
         gasDrop: quote.gasDrop,
-        gasDropTo: request.fallbackRecipient,
+        gasDropTo: request.gasDropTo ?? (request.action.kind === "arrive" ? request.action.recipient : request.fallbackRecipient),
         claimantGas: quote.claimantGas,
         claimant: privateKeyToAddress(claimKey),
         fallbackRecipient: request.fallbackRecipient,

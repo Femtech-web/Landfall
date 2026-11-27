@@ -22,7 +22,7 @@ const engine = new Engine({ config, store, clients: connect(config, loadKeys(roo
 const port = Number(process.env.PORT ?? 8787);
 const origins = (process.env.ALLOWED_ORIGINS ?? "*").split(",");
 
-serve({ fetch: createApi(engine, config, origins).fetch, port });
+serve({ fetch: createApi(engine, config, origins, log).fetch, port });
 log("service.started", { port, filler: engine.accounts.filler, operator: engine.accounts.operator });
 
 const interval = Number(process.env.TICK_MS ?? 3_000);

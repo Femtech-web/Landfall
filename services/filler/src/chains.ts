@@ -1,7 +1,6 @@
 import {
   type Account,
   type Chain,
-  MethodNotFoundRpcError,
   type PublicClient,
   type Transport,
   type WalletClient,
@@ -13,6 +12,8 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base, baseSepolia } from "viem/chains";
+
+import { qieHttp } from "@landfall/protocol";
 
 import type { Keys, NetworkConfig } from "./config.js";
 
@@ -41,26 +42,6 @@ function qieChain(config: NetworkConfig): Chain {
     nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 },
     rpcUrls: { default: { http: config.destination.rpcUrls } },
   });
-}
-
-/**
- * QIE nodes implement eth_fillTransaction but fill `gas` with the intrinsic cost only, without executing the call, so
- * every write prepared through it runs out of gas. Refusing the method makes viem fall back to eth_estimateGas.
- */
-function qieHttp(url: string, options?: Parameters<typeof http>[1]): Transport {
-  const inner = http(url, options);
-  return (config) => {
-    const transport = inner(config);
-    return {
-      ...transport,
-      async request(args: { method: string; params?: unknown }) {
-        if (args.method === "eth_fillTransaction") {
-          throw new MethodNotFoundRpcError(new Error("eth_fillTransaction is not available: QIE returns intrinsic gas only"));
-        }
-        return transport.request(args as Parameters<typeof transport.request>[0]);
-      },
-    } as ReturnType<Transport>;
-  };
 }
 
 /** Block numbers must never be cached: the event scanners would otherwise re-read a stale range and miss reveals. */

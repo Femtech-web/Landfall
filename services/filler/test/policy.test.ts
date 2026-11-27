@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { NetworkConfig } from "../src/config.js";
 import type { Market } from "../src/market.js";
 import { Rejected, quote, validateIntent } from "../src/policy.js";
-import { type PriceInput, claimUnits, price, usdcFor } from "../src/pricing.js";
+import { type PriceInput, claimUnits, price, rebalanceCycleCost, usdcFor } from "../src/pricing.js";
 
 const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
 const ACCOUNTS = { filler: a(1), fillerPayout: a(1) };
@@ -19,13 +19,14 @@ const config: NetworkConfig = {
   policy: {
     marginBps: 10n,
     minMargin: 2_000n,
-    rebalanceBps: 25n,
+    rebalanceBatch: 25_000_000n,
     costSafetyBps: 15_000n,
     minAmount: 100_000n,
     maxAmount: 50_000_000n,
     gasDrop: 10n ** 16n,
     minClaimantGas: 10n ** 14n,
     maxClaimantGas: 10n ** 16n,
+    minRefundTip: 2_000n,
     maxRefundTip: 50_000n,
     maxActionGas: 500_000n,
     windows: { lock: 300, fill: 300, claim: 600, settlementGap: 660 },
@@ -39,8 +40,9 @@ const MARKET: Market = {
   baseGasPrice: 10_000_000n,
   baseL1Fee: { lock: 10_000_000_000n, redeem: 1_000_000_000n },
   qieGasPrice: 1_000_000_000n,
+  ethereumGasPrice: 50_000_000n,
   at: NOW,
-  degraded: false,
+  degraded: [],
 };
 const DEST_GAS_PRICE = 1_000_000_000n;
 const priced = (input: Partial<PriceInput> = {}, market = MARKET, destGas = DEST_GAS_PRICE) =>
@@ -88,7 +90,9 @@ describe("pricing: the fee is the sum of what the intent costs", () => {
     // Base: (lock 275k + redeem 90k) × 0.01 gwei + L1 fees, at $2,000/ETH, then the 1.5× safety.
     expect(c.sourceGas).toBe(10_983n);
     expect(c.gasDrop).toBe(usdcFor(config.policy.gasDrop, MARKET.qieUsd));
-    expect(c.rebalancing).toBe(25_000n);
+    // 10 USDC is 2/5 of the 25 USDC batch: its share of one cycle's cost, with the safety factor.
+    const cycle = (rebalanceCycleCost(MARKET) * 15_000n + 9_999n) / 10_000n;
+    expect(c.rebalancing).toBe((cycle * 10_000_000n + 25_000_000n - 1n) / 25_000_000n);
     expect(c.margin).toBe(10_000n);
   });
 
@@ -100,6 +104,12 @@ describe("pricing: the fee is the sum of what the intent costs", () => {
     const payWithGas = quoteFor(request({ action: { kind: "pay", name: "bola.qie" }, gasDrop: true }));
     expect(payWithGas.gasDrop).toBe(config.policy.gasDrop);
     expect(pay.amountOut - payWithGas.amountOut).toBe(payWithGas.costs!.gasDrop);
+  });
+
+  it("prices rebalancing from a live cycle: Ethereum gas drives it", () => {
+    const busy = priced({}, { ...MARKET, ethereumGasPrice: MARKET.ethereumGasPrice * 10n });
+    expect(busy.costs.rebalancing).toBeGreaterThan(priced().costs.rebalancing * 5n);
+    expect(rebalanceCycleCost(MARKET)).toBeGreaterThan(0n);
   });
 
   it("moves with the market: higher gas prices cost more", () => {
@@ -115,6 +125,16 @@ describe("pricing: the fee is the sum of what the intent costs", () => {
     expect(claimUnits("action", 250_000n)).toBeGreaterThan(claimUnits("arrive", 0n));
   });
 
+  it("sizes the refund tip from the refund's gas, not the amount: a depositor never pays a percentage for an unwind", () => {
+    const small = priced({ amountIn: 500_000n });
+    const large = priced({ amountIn: 50_000_000n });
+    expect(small.refundTip).toBe(large.refundTip);
+    expect(small.refundTip).toBeGreaterThanOrEqual(config.policy.minRefundTip);
+    expect(small.refundTip).toBeLessThanOrEqual(config.policy.maxRefundTip);
+    // A dead price feed's conservative stand-ins can raise it, but never past the cap.
+    expect(priced({}, { ...MARKET, baseGasPrice: 10n ** 12n }).refundTip).toBe(config.policy.maxRefundTip);
+  });
+
   it("refuses an amount too small to cover its costs", () => {
     const dust = request({ amountIn: 100_000n });
     expect(() => quote(config, ACCOUNTS, dust, 10n ** 12n, NOW, priced({ amountIn: 100_000n }, { ...MARKET, ethUsd: 10_000_000 }), MARKET)).toThrow(/too small/);
@@ -126,7 +146,7 @@ describe("quote", () => {
     const q = quoteFor(request());
     expect(q.amountOut).toBe(10_000_000n - priced().fee);
     expect(q.prices).toEqual({ ethUsd: MARKET.ethUsd, qieUsd: MARKET.qieUsd, at: NOW });
-    expect(q.maxRefundTip).toBe(50_000n);
+    expect(q.maxRefundTip).toBe(priced().refundTip);
     expect(q.expiresAt).toBe(NOW + 120);
   });
 
@@ -170,7 +190,7 @@ describe("validateIntent: accept only what the filler would have quoted", () => 
     ["a fee below cost", (i) => { i.destination.amountOut += priced().fee / 2n; }, /fee does not cover/],
     ["a larger gas drop", (i) => { i.destination.gasDrop = config.policy.gasDrop + 1n; }, /gas drop/],
     ["a claim grant beyond twice the live one", (i) => { i.destination.claimantGas = priced().claimantGas * 2n + 1n; }, /claim gas grant/],
-    ["a larger refund tip", (i) => { i.source.maxRefundTip += 1n; }, /refund tip/],
+    ["a refund tip beyond twice the live one", (i) => { i.source.maxRefundTip = priced().refundTip * 2n + config.policy.minRefundTip; }, /refund tip/],
     ["an authorization about to expire", (i) => { i.timing.lockDeadline = BigInt(NOW + 10); }, /expires too soon/],
     ["a fill deadline already too close", (i) => { i.timing.fillDeadline = BigInt(NOW + 20); }, /fill/],
     ["an unsupported version", (i) => { i.version = 2n; }, /version/],

@@ -448,6 +448,20 @@ describe("quote checks: the client signs only a fee it can account for", () => {
     expect(honest.costs?.margin).toBeGreaterThan(0n);
   });
 
+  it("delivers an Arrive's gas to its recipient, who acts on QIE next, not back to the sender", async () => {
+    const toOther = await client(new MemoryStore()).prepare(arrive());
+    expect(toOther.intent.destination.gasDropTo).toBe(RECIPIENT);
+    const pay = await client(new MemoryStore()).prepare({ ...arrive(), action: { kind: "pay" as const, name: "bola.qie" }, gasDrop: true });
+    expect(pay.intent.destination.gasDropTo).toBe(FALLBACK);
+    const chosen = await client(new MemoryStore()).prepare({ ...arrive(), gasDropTo: FALLBACK });
+    expect(chosen.intent.destination.gasDropTo).toBe(FALLBACK);
+  });
+
+  it("refuses an expired quote before anything is generated or signed", async () => {
+    const stale = client(new MemoryStore(), tampering((q) => ({ ...q, expiresAt: now() - 1 })));
+    await expect(stale.prepare(arrive())).rejects.toThrow(/quote expired/);
+  });
+
   it("rejects an itemized fee whose parts do not add up to what would be signed", async () => {
     const lying = client(new MemoryStore(), tampering((q) => ({ ...itemized(q), amountOut: q.amountOut - 1n })));
     await expect(lying.prepare(arrive())).rejects.toThrow(/do not add up/);

@@ -6,6 +6,7 @@ import { NETWORKS, txUrl } from "../../config/networks";
 import { Badge, type Tone } from "../../ui/Badge";
 import { Hash } from "../../ui/Hash";
 import { Panel, Stat } from "../../ui/Panel";
+import { Economics } from "./Economics";
 import styles from "./EvidencePage.module.css";
 
 interface ScenarioResult {
@@ -190,6 +191,17 @@ export function EvidencePage() {
             <p className={styles.muted}>Arrive, Pay a QIE ID and an Imole installment on mainnet, capped at 2 USDC per intent. Not yet run: nothing here is claimed until it is.</p>
           </div>
         </div>
+      </section>
+
+      <section className={styles.section}>
+        <div className={styles.sectionHead}>
+          <h2>Does it pay for itself?</h2>
+        </div>
+        <p className={styles.muted}>
+          The filler records every transaction it pays for, from its receipts, including the ones that reverted. Here it sets each fee earned against what the
+          intent actually cost. This reads the live ledger, not a projection.
+        </p>
+        <Economics network={NETWORKS.mainnet.deployed ? "mainnet" : "testnet"} />
       </section>
 
       <section className={styles.section}>

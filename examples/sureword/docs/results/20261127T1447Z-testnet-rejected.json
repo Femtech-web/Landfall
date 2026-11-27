@@ -1,0 +1,107 @@
+{
+  "network": "testnet",
+  "sureword": "0x4a22b78EA95A8F8A9590dC7a2F7834f533a157E9",
+  "outcome": "rejected",
+  "commitment": {
+    "id": "0x839dab1f38298fb3de81aeb8a8509785ababc97a3ca4b6a0208978162a6eb4ef",
+    "promisor": "0x0cB45BFE6CD5C913f0929e1921020bc22c2590f2",
+    "beneficiary": "0x69237Be0bd3dad8cC9415edF1A25C8E4e82755BD",
+    "beneficiaryName": "",
+    "amount": "200000",
+    "backingBps": 5000,
+    "deliverBy": 1795791396,
+    "rejectWindow": 300,
+    "payWindow": 60,
+    "termsHash": "0x93eda24fa1bde48ae39756c75f083107dfe5011d90b7fde219138f067fb062f5",
+    "salt": "1795790803594",
+    "terms": "Sureword rejected scenario, 2026-11-27T14:46:43.302Z: a one-page brief, delivered as a PDF."
+  },
+  "final": {
+    "status": "Rejected",
+    "late": false,
+    "paid": "0.000000",
+    "backingHeld": "0.000000"
+  },
+  "record": {
+    "opened": 3,
+    "kept": 1,
+    "keptLate": 1,
+    "rejected": 1,
+    "missed": 1,
+    "volumeKept": "1.300000"
+  },
+  "balances": {
+    "before": {
+      "client": {
+        "address": "0x0cB45BFE6CD5C913f0929e1921020bc22c2590f2",
+        "qie": 0.10999999999644156,
+        "token": "0.000000",
+        "reserve": "0.550218",
+        "allocated": "0.000000"
+      },
+      "freelancer": {
+        "address": "0x69237Be0bd3dad8cC9415edF1A25C8E4e82755BD",
+        "qie": 0.09999999999568314,
+        "token": "1.300000",
+        "reserve": "0.000000",
+        "allocated": "0.000000"
+      }
+    },
+    "after": {
+      "client": {
+        "address": "0x0cB45BFE6CD5C913f0929e1921020bc22c2590f2",
+        "qie": 0.10999999999614359,
+        "token": "0.000000",
+        "reserve": "0.550218",
+        "allocated": "0.000000"
+      },
+      "freelancer": {
+        "address": "0x69237Be0bd3dad8cC9415edF1A25C8E4e82755BD",
+        "qie": 0.09999999999396486,
+        "token": "1.300000",
+        "reserve": "0.000000",
+        "allocated": "0.000000"
+      }
+    }
+  },
+  "steps": [
+    {
+      "label": "freelancer opens (both signed)",
+      "by": "freelancer",
+      "tx": "0xf54e944ebdafda8c037b07c7bf81fc24222f6c359680b774bacb4bde3338b79b",
+      "block": 10006884,
+      "at": "2026-11-27T14:46:45.000Z",
+      "status": "success",
+      "gasUsed": 192110,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 1.34477e-12,
+      "type": "eip1559"
+    },
+    {
+      "label": "freelancer marks delivered",
+      "by": "freelancer",
+      "tx": "0x8709f5dcd71d3df60fff0a4e396e77639e016dd194d65c1826c0a69490303c60",
+      "block": 10006886,
+      "at": "2026-11-27T14:46:54.000Z",
+      "status": "success",
+      "gasUsed": 53356,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 3.73492e-13,
+      "type": "eip1559"
+    },
+    {
+      "label": "client rejects within the window",
+      "by": "client",
+      "tx": "0x3d1e6c412b888d402fe45de08bc50a04c7632ee48440f5755833c7aa26bb2b02",
+      "block": 10006888,
+      "at": "2026-11-27T14:47:02.000Z",
+      "status": "success",
+      "gasUsed": 42567,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 2.97969e-13,
+      "type": "eip1559"
+    }
+  ],
+  "totalFeeQie": 2.016231e-12,
+  "seconds": 30
+}

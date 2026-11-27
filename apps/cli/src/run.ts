@@ -28,6 +28,7 @@ export interface SendOptions {
   name?: string;
   adapter?: string;
   invoice?: string;
+  planId?: string;
   fallback?: Address;
   acceptFallback: boolean;
   /** Have QIE delivered for gas; the SDK defaults to true for Arrive, false otherwise. */
@@ -63,8 +64,12 @@ export function actionFor(network: Network, options: SendOptions, depositor: Add
   if (options.kind === "pay") return { kind: "pay" as const, name: options.name ?? "bola.qie" };
   const adapter = network.adapters.find((a) => a.name === (options.adapter ?? network.adapters[0]!.name));
   if (!adapter) throw new Error(`unknown adapter; available: ${network.adapters.map((a) => a.name).join(", ")}`);
-  const data = encodeAbiParameters([{ type: "bytes32" }], [keccak256(stringToHex(options.invoice ?? "landfall-invoice"))]);
-  return { kind: "action" as const, adapter: adapter.address, data, gasLimit: 200_000n };
+  // Each adapter defines its own call data: Imole takes abi.encode(uint256 planId); the sandbox merchant a bytes32 invoice.
+  const data =
+    adapter.name === "ImoleAdapter"
+      ? encodeAbiParameters([{ type: "uint256" }], [BigInt(options.planId ?? (() => { throw new Error("--plan-id is required for ImoleAdapter"); })())])
+      : encodeAbiParameters([{ type: "bytes32" }], [keccak256(stringToHex(options.invoice ?? "landfall-invoice"))]);
+  return { kind: "action" as const, adapter: adapter.address, data, gasLimit: 250_000n };
 }
 
 /** Prepare, sign with the depositor's key, save a recovery file, submit, and step until done. */

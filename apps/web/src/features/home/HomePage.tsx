@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { BROWSER_RUN } from "../../content/evidence";
 import { ButtonLink } from "../../ui/Button";
+import { CodeTabs, type Tab } from "../docs/CodeTabs";
 import { RouteChart } from "../send/RouteChart";
 import { STAGES, type StageKey } from "../send/stages";
 import styles from "./HomePage.module.css";
@@ -45,7 +46,7 @@ function Hero() {
       <div className={`container ${styles.heroGrid}`}>
         <div className={styles.heroCopy}>
           <motion.p className={styles.kicker} {...rise(0)}>
-            <span className={styles.live} /> Testnet sandbox live · Base → QIE
+            <span className={styles.live} /> Live on QIE mainnet · Stage 1 · Base → QIE
           </motion.p>
           <motion.h1 {...rise(0.06)}>
             Your USDC is on Base.
@@ -58,7 +59,7 @@ function Hero() {
           </motion.p>
           <motion.div className={styles.ctas} {...rise(0.22)}>
             <ButtonLink to="/app" size="lg">
-              Try the sandbox
+              Open the app
             </ButtonLink>
             <ButtonLink to="/judges" size="lg" variant="ghost">
               Judge walkthrough
@@ -108,12 +109,34 @@ const CAPABILITIES = [
 ];
 
 const TODAY = [
-  "Bridge USDC from Base to Ethereum",
-  "Approve, then lock on the QIE stablecoin bridge (Ethereum gas)",
-  "Wait for the mint on QIE (bridge leg alone: 334 s historical median)",
-  "Buy QIE for gas on an exchange that lists it, and withdraw it to QIE",
-  "Add the QIE network, then deposit into the vault for QUSDC",
+  "Burn USDC on Base through Circle's CCTP, then wait for the attestation (20 min measured)",
+  "Mint the USDC on Ethereum, approve it, and lock it on QIE's stablecoin bridge (Ethereum gas)",
+  "Wait for the bridge to mint on QIE (about 5 min measured)",
+  "Buy QIE for gas somewhere that lists it, and get it to QIE",
+  "Approve, then deposit into the vault for QUSDC",
   "Finally, pay",
+];
+
+const OPENS = [
+  {
+    tag: "Commerce",
+    title: "Sureword",
+    body: "Backed commercial promises on QIE. A client funds a reserve from Base through the widget; missed payments settle from it automatically, on a record nobody can edit.",
+    note: "Reference application on the public widget · live on QIE mainnet, capped at 20 QUSDC · not part of Landfall's submission",
+  },
+  {
+    tag: "Energy",
+    title: "Imole",
+    body: "Pay-as-you-go solar kits on QIE. One signature on Base paid Imole's public demo kit and turned it on, in 25.5 s on mainnet.",
+    note: "Independent project, reached through ImoleAdapter · not a partnership",
+  },
+];
+
+const SNIPPETS: Tab[] = [
+  { label: "HTML", lang: "html", code: '<script src="https://landfall-nu.vercel.app/widget/v1.js" defer></script>\n\n<landfall-pay network="mainnet" kind="pay" name="shop.qie" amount="25" lock></landfall-pay>' },
+  { label: "React", lang: "tsx", code: 'import { LandfallPay } from "@uselandfall/widget/react";\n\n<LandfallPay network="mainnet" kind="pay" name="shop.qie" amount="25" lock\n  onStatus={(s) => s.phase === "landed" && checkOrderOnQie(s.id)} />' },
+  { label: "Vue", lang: "vue", code: '<script setup lang="ts">\nimport { LandfallPay } from "@uselandfall/widget/vue";\n</script>\n\n<template>\n  <LandfallPay network="mainnet" kind="pay" name="shop.qie"\n    amount="25" lock @status="onStatus" />\n</template>' },
+  { label: "Angular", lang: "html", code: '<!-- with LandfallPayComponent imported -->\n<landfall-widget network="mainnet" kind="pay" name="shop.qie" amount="25"\n  [lock]="true" (status)="onStatus($event)" />' },
 ];
 
 export function HomePage() {
@@ -153,19 +176,38 @@ export function HomePage() {
                 <li key={t}>{t}</li>
               ))}
             </ol>
-            <p className={styles.footnote}>Three chains, three gas tokens, about seven transactions. The full journey will be measured end to end and published in the Evidence center.</p>
+            <p className={styles.footnote}>
+              Measured on mainnet on 2026-11-27: three chains, three gas tokens, seven transactions, and 25 min 40 s for the bridge path alone, before buying any QIE.
+            </p>
           </div>
           <div className={styles.withLandfall}>
             <p className="eyebrow">With Landfall</p>
             <p className={styles.big}>1</p>
             <p className={styles.bigLabel}>signature on Base. No ETH, no QIE, no approval.</p>
             <p className={styles.measured}>
-              Measured on testnet: signed to settled in <strong>{BROWSER_RUN.seconds} s</strong> from this web app.
+              Measured on mainnet: signed to settled in <strong>25.7 s</strong>, from a wallet holding no ETH and no QIE. On testnet, from this web app: {BROWSER_RUN.seconds} s.
             </p>
             <ButtonLink to="/evidence" variant="secondary">
               See the evidence
             </ButtonLink>
           </div>
+        </div>
+      </section>
+
+      <section className={`container ${styles.section}`}>
+        <div className={styles.statement}>
+          <p className="eyebrow">What it opens</p>
+          <h2>QIE's trust, used by people whose money lives elsewhere.</h2>
+        </div>
+        <div className={styles.opens}>
+          {OPENS.map((o) => (
+            <article key={o.title} className={styles.capability}>
+              <span className={styles.capIndex}>{o.tag}</span>
+              <h3>{o.title}</h3>
+              <p className={styles.capBody}>{o.body}</p>
+              <p className={styles.openNote}>{o.note}</p>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -209,26 +251,26 @@ export function HomePage() {
         <div className={styles.build}>
           <div>
             <p className="eyebrow">For QIE apps</p>
-            <h2>Accept USDC from Base with one adapter and one line of HTML.</h2>
+            <h2>Accept USDC from Base in the stack you already use.</h2>
             <p className={styles.muted}>
-              An adapter is a small stateless contract that takes QUSDC and calls your app. The widget handles the wallet, the signature, the tracking and the recovery kit.
+              The widget is one element in plain HTML and a component in React, Next.js, Vue and Angular. It handles the wallet, the signature, the tracking and the
+              recovery file. Arrive and Pay need nothing on chain. Only an app that wants a call into its own contract adds an adapter: a small stateless contract.
             </p>
             <div className={styles.ctas}>
-              <ButtonLink to="/docs/integrations" variant="secondary">
-                Integration guide
+              <ButtonLink to="/docs/widget" variant="secondary">
+                Widget guide
+              </ButtonLink>
+              <ButtonLink to="/docs/integrations" variant="ghost">
+                Integrations
               </ButtonLink>
               <ButtonLink to="/docs/sdk" variant="ghost">
                 SDK reference
               </ButtonLink>
             </div>
           </div>
-          <pre className={styles.code}>
-            <code>
-              <span className={styles.c}>{"<!-- Pay an Imole installment from Base -->"}</span>
-              {"\n<script src=\"https://landfall-nu.vercel.app/widget/v1.js\"></script>\n"}
-              {"<landfall-pay\n  network=\"mainnet\"\n  kind=\"action\"\n  adapter=\"ImoleAdapter\"\n  plan-id=\"1\"\n  amount=\"2\">\n</landfall-pay>"}
-            </code>
-          </pre>
+          <div className={styles.code}>
+            <CodeTabs tabs={SNIPPETS} />
+          </div>
         </div>
       </section>
     </>

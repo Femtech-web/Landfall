@@ -29,6 +29,25 @@ So after one new exchange account, KYC and 2FA, the owner still holds no QIE, an
 
 This route works, but it adds a third network (BSC), a second gas token (BNB), a DEX swap and a bridge. That is four or more transactions before the first QIE one.
 
+### Measured run of the BSC route (2026-11-27, `2026-11-27T1155Z-qie-via-bsc.json`)
+
+Run from the filler's wallet with `landfall ops acquire-qie-bsc --bnb 0.0065`, after the owner withdrew BNB from Bybit to it on BNB Smart Chain.
+
+| Step | Time (UTC) | Transaction | Fee |
+|---|---|---|---|
+| Swap 0.0065 BNB → 22.7998 wQIE (PancakeSwap v2) | 11:55:10 | `0x360f211e…a99ba` | 0.0000061 BNB |
+| Burn wQIE through QIE's token bridge | 11:55:12 | `0x95952fa7…8bb4f` | 0.0000023 BNB |
+| 22.7998 native QIE released to the same address on QIE | 11:56:16 | (bridge backend) | 0 (bridge fee 0) |
+
+- **Time:** 69 s from the swap to QIE on QIE mainnet, after one Bybit withdrawal.
+- **Price:** effectively $0.161 per QIE (the market price) on about $3.67 of BNB; about $0.005 of BSC gas.
+- **The catch:** none of this worked without already knowing:
+  - that wQIE exists on BSC;
+  - which pool to use;
+  - that the bridge burns rather than locks, with no recipient parameter.
+
+  We had to read the bridge app's bundle and the chain to find out.
+
 ## Market data behind the difficulty (CoinGecko and on-chain, 2026-11-27)
 
 | Venue | Pair | 24h volume |
@@ -49,5 +68,6 @@ Someone still has to hold QIE: the filler. Its operator does this acquisition on
 
 ## To complete
 
+- [x] BSC route: measured above (69 s, about $0.005 gas, at market price).
 - [ ] When the MEXC restriction lifts: the withdrawal networks offered, the fee, the minimum, and the time from request to arrival on QIE.
 - [ ] Total elapsed time from "decide to get QIE" to "QIE at the filler address".

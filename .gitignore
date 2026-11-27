@@ -24,6 +24,9 @@ third_party/*
 contracts/evm/out/
 contracts/evm/cache/
 contracts/evm/broadcast/*/31337/
+examples/*/contracts/out/
+examples/*/contracts/cache/
+examples/*/contracts/broadcast/*/31337/
 node_modules/
 dist/
 .next/

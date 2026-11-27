@@ -1,0 +1,17 @@
+{
+  "adapterNames": [
+    "ImoleAdapter"
+  ],
+  "adapters": [
+    "0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716"
+  ],
+  "chainId": 1990,
+  "destinationExecutor": "0x814b14BAdE84d283f6c22677Ad424f581fb92940",
+  "freeIds": "0x8777d01d509D0eA71FB38F88F79867da558d5018",
+  "minClaimWindow": 600,
+  "minSettlementGap": 10800,
+  "network": "mainnet",
+  "paidIds": "0xCFBcBCA93c607590b211c81C7DBcdbd7eD6CC6ED",
+  "qusdc": "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+  "testnet": false
+}

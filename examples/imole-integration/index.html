@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Imole top-up from Base</title>
+    <style>
+      :root {
+        --bg: #f6f4ee;
+        --card: #ffffff;
+        --ink: #1b1d17;
+        --muted: #5f6457;
+        --line: #dcdccf;
+        --sun: #e0a100;
+        --on: #2f7d4a;
+        --off: #9a5b12;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #12140f;
+          --card: #1b1e17;
+          --ink: #eef0e6;
+          --muted: #a3a895;
+          --line: #30352a;
+          --sun: #f2c14e;
+          --on: #7ccf95;
+          --off: #e6a65c;
+          color-scheme: dark;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, sans-serif; }
+      main { max-width: 1040px; margin: 0 auto; padding: 40px 16px 64px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 36px; align-items: start; }
+      @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+      .tag { font: 600 12px/1 ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+      h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; margin: 10px 0 14px; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 18px; }
+      .kit { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+      .sun { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, var(--sun) 45%, transparent 47%); box-shadow: 0 0 0 6px color-mix(in srgb, var(--sun) 18%, transparent); }
+      .sun.off { filter: grayscale(1); opacity: 0.45; }
+      .state { font: 600 13px/1 ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; }
+      .state.on { color: var(--on); }
+      .state.off { color: var(--off); }
+      dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 14px 0 0; font-size: 14.5px; }
+      dt { color: var(--muted); }
+      dd { margin: 0; font-family: ui-monospace, monospace; }
+      .note { font-size: 13.5px; color: var(--muted); margin-top: 14px; }
+      #log { font: 12.5px/1.6 ui-monospace, monospace; white-space: pre-wrap; color: var(--muted); min-height: 40px; }
+      a { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <p class="tag">Example integration · Imole pay-as-you-go solar</p>
+        <h1>Top up a solar kit on QIE with USDC you hold on Base.</h1>
+        <p>
+          Imole sells solar kits on QIE that run while their plan is paid. This page pays toward Imole's <strong>public demo kit</strong>
+          (plan 2) through Landfall: the payer signs once on Base, and QUSDC reaches Imole's contract on QIE. If the plan cannot take
+          it, the QUSDC goes to the payer's own address on QIE instead.
+        </p>
+        <div class="card">
+          <div class="kit">
+            <div id="sun" class="sun off" aria-hidden="true"></div>
+            <div>
+              <p class="state off" id="state">Reading the kit…</p>
+              <p class="note" id="detail" style="margin-top: 6px"></p>
+            </div>
+          </div>
+          <dl>
+            <dt>Plan</dt><dd>2 (Imole's demo kit)</dd>
+            <dt>Contract</dt><dd><a href="https://mainnet.qie.digital/address/0xae6501e9c96EaDFB835f11b581D8353cF5e7d8AD" target="_blank" rel="noreferrer">0xae65…d8AD</a></dd>
+            <dt>Paid so far</dt><dd id="paid">—</dd>
+          </dl>
+        </div>
+        <div class="card">
+          <p class="tag">Events from the widget</p>
+          <div id="log">waiting…</div>
+        </div>
+        <p class="note">
+          The page trusts the chain, not the widget: after the widget reports <code>landed</code>, it re-reads
+          <code>kitStatus(2)</code> on QIE. Imole's README invites small payments to the demo kit. Do not pay off plans, and do not
+          read this page as a partnership: Landfall and Imole are independent.
+        </p>
+      </section>
+      <landfall-pay network="mainnet" kind="action" adapter="ImoleAdapter" plan-id="2" amount="0.2" lock></landfall-pay>
+    </main>
+    <script src="https://landfall-nu.vercel.app/widget/v1.js" defer></script>
+    <script>
+      const RPC = "https://rpc1mainnet.qie.digital";
+      const IMOLE = "0xae6501e9c96EaDFB835f11b581D8353cF5e7d8AD";
+      const word = (n) => n.toString(16).padStart(64, "0");
+
+      async function call(data) {
+        const res = await fetch(RPC, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: IMOLE, data }, "latest"] }),
+        });
+        const { result } = await res.json();
+        return result.slice(2).match(/.{64}/g).map((w) => BigInt("0x" + w));
+      }
+
+      async function refresh() {
+        // kitStatus(uint256) → (bool on, uint256 secondsLeft, uint256 percentPaid)
+        const [on, secondsLeft, percent] = await call("0x3114e208" + word(2));
+        document.getElementById("sun").className = on ? "sun" : "sun off";
+        const state = document.getElementById("state");
+        state.className = on ? "state on" : "state off";
+        state.textContent = on ? "Powered" : "Off: unpaid time ran out";
+        document.getElementById("detail").textContent = on ? `${Math.floor(Number(secondsLeft) / 60)} min of power left` : "A payment switches it back on.";
+        document.getElementById("paid").textContent = `${percent}% of the plan`;
+      }
+
+      const log = document.getElementById("log");
+      const write = (line) => (log.textContent = (log.textContent === "waiting…" ? "" : log.textContent) + line + "\n");
+      document.addEventListener("landfall:submitted", (e) => write(`submitted ${e.detail.id.slice(0, 10)}…`));
+      document.addEventListener("landfall:status", (e) => {
+        write(`status ${e.detail.phase}${e.detail.outcome ? ` (${e.detail.outcome})` : ""}`);
+        if (e.detail.phase === "landed") refresh();
+      });
+      refresh().catch(() => (document.getElementById("state").textContent = "QIE is not answering; try again shortly."));
+      setInterval(() => refresh().catch(() => {}), 30_000);
+    </script>
+  </body>
+</html>

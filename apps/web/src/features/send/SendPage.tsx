@@ -392,7 +392,7 @@ const COST_LABELS: [keyof NonNullable<Session["costs"]>, string][] = [
   ["sourceGas", "Base gas: lock and repayment"],
   ["destinationGas", "QIE gas: delivery"],
   ["claimGas", "QIE gas: your one-time claim"],
-  ["gasDrop", "QIE delivered to you for gas"],
+  ["gasDrop", "QIE delivered for gas"],
   ["rebalancing", "Moving liquidity back to QIE"],
   ["margin", "Filler margin"],
 ];

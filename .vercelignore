@@ -14,5 +14,8 @@ contracts/evm/lib/
 contracts/evm/out/
 contracts/evm/cache/
 contracts/evm/broadcast/
+examples/*/contracts/out/
+examples/*/contracts/cache/
+examples/*/contracts/broadcast/
 node_modules/
 **/dist/

@@ -1,0 +1,21 @@
+# Sureword: a reference application built on Landfall. An independent Foundry project: it shares no code with Landfall.
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["../../../contracts/evm/lib"]
+solc_version = "0.8.28"
+evm_version = "shanghai"   # QIE mainnet rejects Cancun opcodes
+via_ir = true
+optimizer = true
+optimizer_runs = 10_000
+remappings = [
+  "@openzeppelin/contracts/=../../../contracts/evm/lib/openzeppelin-contracts/contracts/",
+  "forge-std/=../../../contracts/evm/lib/forge-std/src/",
+]
+fs_permissions = [{ access = "write", path = "../deployments" }]
+
+[rpc_endpoints]
+qie = "https://rpc1mainnet.qie.digital"
+qie_testnet = "https://rpc4testnet.qie.digital"

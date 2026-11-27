@@ -44,7 +44,7 @@ export interface Session {
   outcome: SettlementOutcome | null;
   /** The filler's itemized fee for this intent, when it itemized one, and the prices it was computed at. */
   costs?: QuoteCosts;
-  prices?: { ethUsd: number; qieUsd: number; at: number };
+  prices?: { ethUsd: number; qieUsd: number; at: number; degraded?: string[] };
   createdAt: number;
   updatedAt: number;
 }

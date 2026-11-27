@@ -1,0 +1,143 @@
+{
+  "network": "testnet",
+  "sureword": "0x4a22b78EA95A8F8A9590dC7a2F7834f533a157E9",
+  "outcome": "missed",
+  "commitment": {
+    "id": "0x19a3785123b81d4cfc02c6ac795ed3eee496c00f2fd5919f0d8b362604015d01",
+    "promisor": "0x0cB45BFE6CD5C913f0929e1921020bc22c2590f2",
+    "beneficiary": "0x69237Be0bd3dad8cC9415edF1A25C8E4e82755BD",
+    "beneficiaryName": "",
+    "amount": "500000",
+    "backingBps": 5000,
+    "deliverBy": 1795791175,
+    "rejectWindow": 60,
+    "payWindow": 60,
+    "termsHash": "0xc348bc1566522e888bce0c00838078b5a6d785e625cac202d7521f12840f3263",
+    "salt": "1795790583083",
+    "terms": "Sureword missed scenario, 2026-11-27T14:43:02.788Z: a one-page brief, delivered as a PDF."
+  },
+  "final": {
+    "status": "Kept",
+    "late": true,
+    "paid": "0.500000",
+    "backingHeld": "0.000000"
+  },
+  "record": {
+    "opened": 2,
+    "kept": 1,
+    "keptLate": 1,
+    "rejected": 0,
+    "missed": 1,
+    "volumeKept": "1.300000"
+  },
+  "balances": {
+    "before": {
+      "client": {
+        "address": "0x0cB45BFE6CD5C913f0929e1921020bc22c2590f2",
+        "qie": 0.10999999999759275,
+        "token": "0.063841",
+        "reserve": "0.986377",
+        "allocated": "0.000000"
+      },
+      "freelancer": {
+        "address": "0x69237Be0bd3dad8cC9415edF1A25C8E4e82755BD",
+        "qie": 0.09999999999789717,
+        "token": "0.800000",
+        "reserve": "0.000000",
+        "allocated": "0.000000"
+      }
+    },
+    "after": {
+      "client": {
+        "address": "0x0cB45BFE6CD5C913f0929e1921020bc22c2590f2",
+        "qie": 0.10999999999644156,
+        "token": "0.000000",
+        "reserve": "0.550218",
+        "allocated": "0.000000"
+      },
+      "freelancer": {
+        "address": "0x69237Be0bd3dad8cC9415edF1A25C8E4e82755BD",
+        "qie": 0.09999999999568314,
+        "token": "1.300000",
+        "reserve": "0.000000",
+        "allocated": "0.000000"
+      }
+    }
+  },
+  "steps": [
+    {
+      "label": "freelancer opens (both signed)",
+      "by": "freelancer",
+      "tx": "0x8df6ee8926bf35b9cd3469269244ee07efc02a6ba25df64be0618887531ac646",
+      "block": 10006833,
+      "at": "2026-11-27T14:43:04.000Z",
+      "status": "success",
+      "gasUsed": 192086,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 1.344602e-12,
+      "type": "eip1559"
+    },
+    {
+      "label": "freelancer marks delivered",
+      "by": "freelancer",
+      "tx": "0x40f573d1fde6ffe0897b49ef026996f6a1f80efd3e501c903de6f0409fa37f24",
+      "block": 10006835,
+      "at": "2026-11-27T14:43:13.000Z",
+      "status": "success",
+      "gasUsed": 53356,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 3.73492e-13,
+      "type": "eip1559"
+    },
+    {
+      "label": "freelancer settles the miss",
+      "by": "freelancer",
+      "tx": "0x7030073cdf6789b4f10f655f04a8c07ec138ae25b07748c565779b8d3f7f9e78",
+      "block": 10006865,
+      "at": "2026-11-27T14:45:23.000Z",
+      "status": "success",
+      "gasUsed": 70849,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 4.95943e-13,
+      "type": "eip1559"
+    },
+    {
+      "label": "client withdraws free reserve to pay",
+      "by": "client",
+      "tx": "0x0e562115dc91e4ec1f2f963ac16364ea6715516eb8251e8b8b03c8d7e50684de",
+      "block": 10006874,
+      "at": "2026-11-27T14:46:02.000Z",
+      "status": "success",
+      "gasUsed": 51039,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 3.57273e-13,
+      "type": "eip1559"
+    },
+    {
+      "label": "client approves the remainder",
+      "by": "client",
+      "tx": "0x0b147dc1a049341135c1ee9dc5ec195002f7d101f05ff12a7348cefa4f62d179",
+      "block": 10006876,
+      "at": "2026-11-27T14:46:10.000Z",
+      "status": "success",
+      "gasUsed": 45897,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 3.21279e-13,
+      "type": "eip1559"
+    },
+    {
+      "label": "client pays the remainder late",
+      "by": "client",
+      "tx": "0x21845736a15ebaece6025f4818cbeaf6d5a776d3637b4aceacb9a6848d3cdcbd",
+      "block": 10006878,
+      "at": "2026-11-27T14:46:19.000Z",
+      "status": "success",
+      "gasUsed": 67521,
+      "gasPriceGwei": 7e-9,
+      "feeQie": 4.72647e-13,
+      "type": "eip1559"
+    }
+  ],
+  "totalFeeQie": 3.3652359999999996e-12,
+  "seconds": 210
+}

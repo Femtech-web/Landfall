@@ -12,13 +12,14 @@ import { privateKeyToAccount } from "viem/accounts";
 import { base, baseSepolia } from "viem/chains";
 
 import { runCampaign } from "./campaign.js";
+import { type ChainName, type Role, acquireQieViaBsc, balances, officialRoute, send, vaultMint } from "./ops.js";
 import { type NetworkName, ROOT, loadNetwork, sourceTransport } from "./networks.js";
 import { clientFor, finish, sendIntent } from "./run.js";
 
 const HELP = `landfall: Landfall from the command line
 
   landfall send     --network testnet|mainnet --kind arrive|pay|action --amount <usdc>
-                    [--to <qie address>] [--name <name.qie>] [--adapter <name>] [--invoice <ref>]
+                    [--to <qie address>] [--name <name.qie>] [--adapter <name>] [--invoice <ref>] [--plan-id <imole plan>]
                     [--key-file <depositor key json>] [--fallback <qie address>] [--accept-fallback]
                     [--gas yes|no]   deliver QIE for gas (paid in the fee); default yes for arrive, no otherwise
   landfall resume   --network <n> --id <intent id>              continue a saved session until it ends
@@ -28,6 +29,13 @@ const HELP = `landfall: Landfall from the command line
   landfall refund   --network <n> --id <intent id> --payer-key-file <json>
                                                                refund an expired lock from any funded account
   landfall campaign --network testnet [--amount <usdc>]        the recorded testnet campaign (docs/results/testnet)
+
+Operations on the mainnet operational wallets (recorded under docs/results/baseline; add --dry-run to simulate):
+  landfall ops balances
+  landfall ops send --chain base|ethereum|bsc|qie --from <role> --to <role> --amount <x> [--token usdc]
+  landfall ops acquire-qie-bsc --bnb <amount> [--slippage-bps 200]
+  landfall ops official-route --usdc <amount> [--max-eth-base-fee <gwei>]   (waits for cheap Ethereum gas)
+  landfall ops vault-mint                                     (the route's last step alone: WUSDC → QUSDC)
 
 Sessions and recovery files are kept in ~/.landfall/<network>/ (override with LANDFALL_HOME).`;
 
@@ -41,6 +49,7 @@ const { values, positionals } = parseArgs({
     name: { type: "string" },
     adapter: { type: "string" },
     invoice: { type: "string" },
+    "plan-id": { type: "string" },
     "key-file": { type: "string" },
     "payer-key-file": { type: "string" },
     fallback: { type: "string" },
@@ -51,11 +60,19 @@ const { values, positionals } = parseArgs({
     depositor: { type: "string" },
     "from-block": { type: "string" },
     hours: { type: "string" },
+    chain: { type: "string" },
+    from: { type: "string" },
+    token: { type: "string" },
+    bnb: { type: "string" },
+    usdc: { type: "string" },
+    "slippage-bps": { type: "string" },
+    "max-eth-base-fee": { type: "string" },
+    "dry-run": { type: "boolean", default: false },
   },
 });
 
 const command = positionals[0];
-const network = loadNetwork(values.network as NetworkName);
+const network = command === "ops" ? loadNetwork("testnet") : loadNetwork(values.network as NetworkName);
 const home = join(process.env.LANDFALL_HOME ?? join(homedir(), ".landfall"), network.name);
 const store = new FileStore(join(home, "sessions"));
 const keyFrom = (file: string) => JSON.parse(readFileSync(file, "utf8")).privateKey as Hex;
@@ -71,6 +88,7 @@ async function main() {
         ...(values.name ? { name: values.name } : {}),
         ...(values.adapter ? { adapter: values.adapter } : {}),
         ...(values.invoice ? { invoice: values.invoice } : {}),
+        ...(values["plan-id"] ? { planId: values["plan-id"] } : {}),
         ...(values.fallback ? { fallback: values.fallback as Hex } : {}),
         acceptFallback: values["accept-fallback"] ?? false,
         ...(values.gas ? { gasDrop: values.gas === "yes" } : {}),
@@ -119,6 +137,17 @@ async function main() {
     case "campaign": {
       if (network.name !== "testnet") throw new Error("the campaign runs on testnet only");
       await runCampaign(network, home, values.amount ? parseUnits(values.amount, 6) : undefined);
+      break;
+    }
+    case "ops": {
+      const dryRun = values["dry-run"] ?? false;
+      const sub = positionals[1];
+      if (sub === "balances") await balances();
+      else if (sub === "send") await send({ chain: values.chain as ChainName, from: values.from as Role, to: values.to as Role, amount: values.amount!, ...(values.token === "usdc" ? { token: "usdc" as const } : {}), dryRun });
+      else if (sub === "acquire-qie-bsc") await acquireQieViaBsc({ bnb: values.bnb!, slippageBps: Number(values["slippage-bps"] ?? 200), dryRun });
+      else if (sub === "vault-mint") await vaultMint({ dryRun });
+      else if (sub === "official-route") await officialRoute({ usdc: values.usdc!, dryRun, ...(values["max-eth-base-fee"] ? { maxEthBaseFeeGwei: Number(values["max-eth-base-fee"]) } : {}) });
+      else console.log(HELP);
       break;
     }
     default:

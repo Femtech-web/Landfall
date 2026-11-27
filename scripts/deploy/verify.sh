@@ -15,11 +15,16 @@ case "$NETWORK" in
   mainnet) SRC_CHAIN=8453 SRC_VERIFIER=https://base.blockscout.com/api/ DST_CHAIN=1990 DST_VERIFIER=https://mainnet.qie.digital/api/ ;;
 esac
 
+# Blockscout first; if its API is unreachable (it sits behind a Cloudflare challenge for some clients), Sourcify,
+# which needs no key and whose results Blockscout displays.
 verify() {
-  local chain="$1" verifier="$2" address="$3" contract="$4" args="${5:-}"
+  local chain="$1" verifier="$2" address="$3" contract="$4" args="${5:-}" out
   echo "-- $contract at $address (chain $chain)"
-  forge verify-contract "$address" "$contract" --chain "$chain" --verifier blockscout --verifier-url "$verifier" \
-    ${args:+--constructor-args "$args"} --watch 2>&1 | grep -E "Pass|already verified|Fail|Error" | head -2 || true
+  out=$(forge verify-contract "$address" "$contract" --chain "$chain" --verifier blockscout --verifier-url "$verifier" \
+    ${args:+--constructor-args "$args"} --watch 2>&1 | grep -E "Pass|already verified|Fail|Error" | head -2 || true)
+  if echo "$out" | grep -qE "Pass|already verified"; then echo "$out"; return; fi
+  forge verify-contract "$address" "$contract" --chain "$chain" --verifier sourcify \
+    ${args:+--constructor-args "$args"} --watch 2>&1 | grep -E "match|already|Fail|Error" | head -2 || true
 }
 
 verify $SRC_CHAIN $SRC_VERIFIER "$(field source sourceEscrow)" src/source/SourceEscrow.sol:SourceEscrow \

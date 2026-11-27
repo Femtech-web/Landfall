@@ -7,14 +7,15 @@ import {
   sourceEscrowAbi,
 } from "@landfall/protocol";
 import type { Quote, QuoteRequest } from "@landfall/sdk";
-import { type Address, type Hex, type PublicClient, decodeFunctionData, erc20Abi, toFunctionSelector } from "viem";
+import { type Address, type Hex, type PublicClient, decodeFunctionData, erc20Abi, maxUint256, toFunctionSelector } from "viem";
 
 import type { Clients } from "./chains.js";
+import { type EconomicsSummary, summarize } from "./economics.js";
 import type { NetworkConfig } from "./config.js";
 import type { Market, MarketSource } from "./market.js";
 import { Rejected, quote, validateIntent } from "./policy.js";
 import { type PriceInput, type Priced, price } from "./pricing.js";
-import type { IntentRecord, Store } from "./store.js";
+import type { IntentRecord, Spend, Store } from "./store.js";
 
 const SOURCE = { none: 0, locked: 1, claimed: 2, refunded: 3 } as const;
 const DESTINATION = { none: 0, filled: 1, settled: 2, expired: 3 } as const;
@@ -82,7 +83,7 @@ export class Engine {
   /** Validate, verify the depositor's signature, persist, and submit the Base lock. */
   async accept(intent: Intent, signature: Hex, actionData: Hex): Promise<IntentRecord> {
     const { config, store, clients } = this.o;
-    const [, priced] = await this.priced({
+    const [market, priced] = await this.priced({
       kind: KIND_NAME[intent.action.kind] ?? "arrive",
       amountIn: intent.source.amountIn,
       actionGas: intent.action.gasLimit,
@@ -105,6 +106,7 @@ export class Engine {
     store.insert({
       id, intent, signature, actionData, status: "received", lockTx: null, fillTx: null, settleTx: null, redeemTx: null,
       refundTxs: [], secret: null, error: null, createdAt: now, updatedAt: now,
+      quoted: priced.costs, pricesAt: (({ at: _at, degraded: _degraded, ...reading }) => reading)(market), spend: [],
     });
     this.o.log("intent.accepted", { id, kind: intent.action.kind, amountIn: intent.source.amountIn });
     return this.exclusive(() => this.lock(store.get(id)!));
@@ -150,7 +152,7 @@ export class Engine {
         functionName: "lock",
         args: [record.intent, record.signature],
       });
-      await this.confirm(clients.source.public, hash, "lock", config.source.confirmations);
+      await this.confirm(record.id, "lock", hash, 0n, config.source.confirmations);
       this.o.log("intent.locked", { id: record.id, tx: hash });
       return store.update(record.id, { status: "locked", lockTx: hash }, this.now());
     } catch (error) {
@@ -177,6 +179,7 @@ export class Engine {
         continue;
       }
       if ((await this.qieTime()) > Number(intent.timing.fillDeadline)) continue;
+      await this.ensureAllowance(intent.destination.amountOut);
 
       const call = {
         address: config.destination.executor,
@@ -187,10 +190,33 @@ export class Engine {
       } as const;
       const gas = withHeadroom(await clients.destination.public.estimateContractGas({ ...call, account: clients.destination.filler.account }));
       const hash = await clients.destination.filler.writeContract({ ...call, gas, type: "legacy" });
-      await this.confirm(clients.destination.public, hash, "fill");
+      await this.confirm(record.id, "fill", hash, call.value);
       this.o.log("intent.filled", { id: record.id, tx: hash });
       store.update(record.id, { status: "filled", fillTx: hash }, this.now());
     }
+  }
+
+  /**
+   * The executor pulls QUSDC from the filler on every fill, so the service approves it itself, once. Setup that lives
+   * only in an operator's shell history is how a fresh deployment stalls: Stage 1 mainnet did, on 2026-11-27.
+   * The executor is immutable and ownerless, and only pulls `amountOut` inside a fill the filler itself sends.
+   */
+  private async ensureAllowance(needed: bigint): Promise<void> {
+    const { clients, config } = this.o;
+    const filler = clients.destination.filler.account;
+    const current = await clients.destination.public.readContract({
+      address: config.destination.qusdc,
+      abi: erc20Abi,
+      functionName: "allowance",
+      args: [filler.address, config.destination.executor],
+    });
+    if (current >= needed) return;
+    const call = { address: config.destination.qusdc, abi: erc20Abi, functionName: "approve", args: [config.destination.executor, maxUint256] } as const;
+    const gas = withHeadroom(await clients.destination.public.estimateContractGas({ ...call, account: filler }));
+    const hash = await clients.destination.filler.writeContract({ ...call, gas, type: "legacy" });
+    const receipt = await clients.destination.public.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`approve reverted in ${hash}`);
+    this.o.log("filler.approved", { spender: config.destination.executor, tx: hash });
   }
 
   /** Redeem the Base lock for every one of our fills whose secret was revealed on QIE. */
@@ -230,7 +256,7 @@ export class Engine {
         functionName: "claim",
         args: [record.id, record.secret!],
       });
-      await this.confirm(clients.source.public, hash, "redeem");
+      await this.confirm(record.id, "redeem", hash);
       this.o.log("intent.redeemed", { id: record.id, tx: hash });
       store.update(record.id, { status: "redeemed", redeemTx: hash }, this.now());
     }
@@ -280,7 +306,7 @@ export class Engine {
           const gas = withHeadroom(await clients.destination.public.estimateContractGas({ ...call, account: clients.destination.operator.account }));
           const hash = await clients.destination.operator.writeContract({ ...call, gas, type: "legacy" });
           refundTxs.push(hash);
-          await this.confirm(clients.destination.public, hash, "fill refund");
+          await this.confirm(record.id, "fillRefund", hash);
           this.o.log("fill.refunded", { id: record.id, tx: hash });
         }
         if (baseTime >= Number(t.srcExpiry) && (await this.sourceStatus(record.id)) === SOURCE.locked) {
@@ -291,7 +317,7 @@ export class Engine {
             args: [record.id],
           });
           refundTxs.push(hash);
-          await this.confirm(clients.source.public, hash, "lock refund");
+          await this.confirm(record.id, "lockRefund", hash);
           this.o.log("lock.refunded", { id: record.id, tx: hash });
         }
       } catch (error) {
@@ -342,7 +368,7 @@ export class Engine {
           gas: required + CLAIM_GAS_OVERHEAD,
           type: "legacy",
         });
-        await this.confirm(clients.destination.public, hash, "claim resubmission");
+        await this.confirm(id, "claimResubmission", hash);
         this.o.log("claim.resubmitted", { id, leakedIn: tx.hash, tx: hash });
         if (store.get(id)) store.update(id, { settleTx: hash }, this.now());
       }
@@ -359,14 +385,39 @@ export class Engine {
 
   async health() {
     const { clients, config } = this.o;
-    const [inventory, fillerGas, sourceGas, qieBlock, baseBlock] = await Promise.all([
+    const [inventory, allowance, fillerGas, sourceGas, qieBlock, baseBlock] = await Promise.all([
       this.availableInventory(),
+      clients.destination.public.readContract({
+        address: config.destination.qusdc,
+        abi: erc20Abi,
+        functionName: "allowance",
+        args: [this.accounts.filler, config.destination.executor],
+      }),
       clients.destination.public.getBalance({ address: this.accounts.filler }),
       clients.source.public.getBalance({ address: this.accounts.operator }),
       clients.destination.public.getBlockNumber(),
       clients.source.public.getBlockNumber(),
     ]);
-    return { network: config.network, accounts: this.accounts, inventory, fillerGas, sourceGas, qieBlock, baseBlock };
+    const market = await this.o.market.read();
+    return {
+      network: config.network,
+      accounts: this.accounts,
+      inventory,
+      /** QUSDC the executor may pull from the filler; the engine tops this up before a fill if it runs short. */
+      allowance,
+      fillerGas,
+      sourceGas,
+      qieBlock,
+      baseBlock,
+      market: { ethUsd: market.ethUsd, qieUsd: market.qieUsd, at: market.at, degraded: market.degraded },
+    };
+  }
+
+  /** The filler's books from its own receipts (see economics.ts). */
+  async economics(): Promise<EconomicsSummary> {
+    await this.repairGasPrices();
+    const { at: _at, degraded: _degraded, ...prices } = await this.o.market.read();
+    return summarize(this.o.store.all(), this.o.config.network, prices);
   }
 
   private async availableInventory(): Promise<bigint> {
@@ -399,10 +450,50 @@ export class Engine {
     return fill[0];
   }
 
-  /** Waits for a transaction and throws if it reverted, so a reverted write is never recorded as done. */
-  private async confirm(client: PublicClient, hash: Hex, what: string, confirmations = 1): Promise<void> {
+  /**
+   * Waits for a transaction, records what it cost in the intent's ledger (whether it succeeded or reverted), and throws
+   * if it reverted, so a reverted write is never recorded as done.
+   */
+  private async confirm(id: Hex, purpose: Spend["purpose"], hash: Hex, value = 0n, confirmations = 1): Promise<void> {
+    const chain = purpose === "fill" || purpose === "fillRefund" || purpose === "claimResubmission" ? "destination" : "source";
+    const client = chain === "source" ? this.o.clients.source.public : this.o.clients.destination.public;
     const receipt = await client.waitForTransactionReceipt({ hash, confirmations });
-    if (receipt.status !== "success") throw new Error(`${what} reverted in ${hash}`);
+    const gasPrice = receipt.effectiveGasPrice ?? (await this.paidGasPrice(chain, hash));
+    const record = this.o.store.get(id);
+    if (record) {
+      const spend: Spend = {
+        purpose,
+        chain,
+        tx: hash,
+        ok: receipt.status === "success",
+        gasUsed: receipt.gasUsed,
+        gasPrice,
+        l1Fee: (receipt as { l1Fee?: bigint | null }).l1Fee ?? 0n,
+        value,
+        at: this.now(),
+      };
+      this.o.store.update(id, { spend: [...(record.spend ?? []), spend] }, this.now());
+    }
+    if (receipt.status !== "success") throw new Error(`${purpose} reverted in ${hash}`);
+  }
+
+  /** QIE's receipts for legacy transactions omit effectiveGasPrice; the transaction's own gas price is what was paid. */
+  private async paidGasPrice(chain: Spend["chain"], hash: Hex): Promise<bigint> {
+    const client = chain === "source" ? this.o.clients.source.public : this.o.clients.destination.public;
+    return (await client.getTransaction({ hash })).gasPrice ?? 0n;
+  }
+
+  /** Spends recorded before confirm() fell back to the transaction's gas price have none; fill them in from the chain. */
+  private async repairGasPrices(): Promise<void> {
+    for (const record of this.o.store.all()) {
+      const missing = (record.spend ?? []).filter((s) => s.gasPrice == null);
+      if (missing.length === 0) continue;
+      const paid = new Map(await Promise.all(missing.map(async (s) => [s.tx, await this.paidGasPrice(s.chain, s.tx)] as const)));
+      const current = this.o.store.get(record.id)!;
+      const spend = (current.spend ?? []).map((s) => (s.gasPrice == null && paid.has(s.tx) ? { ...s, gasPrice: paid.get(s.tx)! } : s));
+      this.o.store.update(record.id, { spend }, current.updatedAt);
+      this.o.log("filler.gasPricesRepaired", { id: record.id, count: paid.size });
+    }
   }
 
   private async chainTime(client: PublicClient): Promise<number> {

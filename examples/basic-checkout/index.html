@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Checkout with Landfall</title>
+    <style>
+      :root {
+        --bg: #f4f5f8;
+        --card: #ffffff;
+        --ink: #14161c;
+        --muted: #5d6270;
+        --line: #dfe2ea;
+        --ok: #1f7a4d;
+        --accent: #3a46d8;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0f1115;
+          --card: #171a21;
+          --ink: #eceef4;
+          --muted: #9aa0ae;
+          --line: #2a2f3a;
+          --ok: #6fd3a0;
+          --accent: #8f98ff;
+          color-scheme: dark;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, sans-serif; }
+      main { max-width: 1000px; margin: 0 auto; padding: 40px 16px 64px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 36px; align-items: start; }
+      @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+      .tag { font: 600 12px/1 ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+      h1 { font-size: clamp(28px, 4.6vw, 38px); line-height: 1.12; margin: 10px 0 16px; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 16px; }
+      .line { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+      .line:last-child { border-bottom: 0; font-weight: 700; }
+      .mono { font-family: ui-monospace, monospace; }
+      .status { font-weight: 600; }
+      .status.ok { color: var(--ok); }
+      #log { font: 12.5px/1.6 ui-monospace, monospace; white-space: pre-wrap; color: var(--muted); min-height: 40px; }
+      .note { font-size: 13.5px; color: var(--muted); margin-top: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <p class="tag">Example merchant · QIE testnet sandbox</p>
+        <h1>Order #1042</h1>
+        <div class="card">
+          <div class="line"><span>Field notebook, dot grid</span><span class="mono">0.60</span></div>
+          <div class="line"><span>Shipping</span><span class="mono">0.40</span></div>
+          <div class="line"><span>Total</span><span class="mono">1.00 USDC</span></div>
+        </div>
+        <div class="card">
+          <p class="tag">Payment</p>
+          <p class="status" id="status">Not paid yet.</p>
+          <p class="note" id="balance"></p>
+        </div>
+        <div class="card">
+          <p class="tag">Events from the widget</p>
+          <div id="log">waiting…</div>
+        </div>
+        <p class="note">
+          The shop is paid at its QIE ID, <span class="mono" id="name"></span>. The page counts an order as paid only when the shop's
+          own QUSDC balance on QIE rises. The widget's events are progress, not proof.
+        </p>
+      </section>
+      <landfall-pay id="pay" network="testnet" kind="pay" lock></landfall-pay>
+    </main>
+    <script>
+      // The shop's own configuration: its QIE ID, the address it controls, and the order total.
+      const SHOP = {
+        network: "testnet",
+        name: "bola.qie",
+        address: "0x95a1b342c975c04A26e5426a08a0803CC70b907D",
+        amount: "1",
+        rpc: "https://rpc4testnet.qie.digital",
+        qusdc: "0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716",
+      };
+      const pay = document.getElementById("pay");
+      pay.setAttribute("name", SHOP.name);
+      pay.setAttribute("amount", SHOP.amount);
+      document.getElementById("name").textContent = SHOP.name;
+    </script>
+    <script src="https://landfall-nu.vercel.app/widget/v1.js" defer></script>
+    <script>
+      async function balance() {
+        const data = "0x70a08231" + SHOP.address.slice(2).toLowerCase().padStart(64, "0");
+        const res = await fetch(SHOP.rpc, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: SHOP.qusdc, data }, "latest"] }),
+        });
+        return BigInt((await res.json()).result);
+      }
+      const fmt = (v) => (Number(v) / 1e6).toFixed(6);
+
+      let before = null;
+      balance().then((b) => {
+        before = b;
+        document.getElementById("balance").textContent = `Shop balance on QIE: ${fmt(b)} tQUSDC`;
+      });
+
+      const log = document.getElementById("log");
+      const write = (line) => (log.textContent = (log.textContent === "waiting…" ? "" : log.textContent) + line + "\n");
+      document.addEventListener("landfall:submitted", (e) => write(`submitted ${e.detail.id.slice(0, 10)}…`));
+      document.addEventListener("landfall:status", async (e) => {
+        write(`status ${e.detail.phase}${e.detail.outcome ? ` (${e.detail.outcome})` : ""}`);
+        if (e.detail.phase !== "landed" || before === null) return;
+        const after = await balance();
+        document.getElementById("balance").textContent = `Shop balance on QIE: ${fmt(after)} tQUSDC`;
+        const status = document.getElementById("status");
+        if (after > before) {
+          status.textContent = `Paid: ${fmt(after - before)} tQUSDC received on QIE.`;
+          status.className = "status ok";
+        } else {
+          status.textContent = "Landfall reports delivery, but the shop's balance has not moved: check the outcome before shipping.";
+        }
+      });
+    </script>
+  </body>
+</html>

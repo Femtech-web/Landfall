@@ -1,0 +1,33 @@
+{
+  "name": "sureword",
+  "version": "0.1.0",
+  "description": "Sureword: backed commercial promises on QIE. A reference application that takes USDC from Base through Landfall's public widget.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "scenario": "vite-node scripts/scenario.ts --"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.0",
+    "@fontsource-variable/public-sans": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "7.18.5",
+    "viem": "2.58.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vite-node": "3.2.4",
+    "vitest": "3.2.7"
+  }
+}

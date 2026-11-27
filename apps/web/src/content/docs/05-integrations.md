@@ -1,6 +1,12 @@
 # Integrations
 
-A QIE application accepts USDC from Base through an **adapter**: a small stateless contract the executor calls with QUSDC.
+Most QIE applications need nothing on chain to accept USDC from Base:
+- **Arrive** delivers QUSDC and QIE for gas to any address, and the app takes it from there.
+- **Pay** delivers QUSDC to the address a QIE ID points to.
+
+The front end is the [widget](/docs/widget), in plain HTML, React, Next.js, Vue or Angular.
+
+An **adapter** is only for **Actions**, where one signature on Base should also complete a call in your contract. It is a small stateless contract the executor calls with QUSDC.
 
 ```solidity
 interface IActionAdapter {
@@ -34,3 +40,13 @@ Verified against the live Imole contract on a QIE mainnet fork (validation B4): 
 4. Add the widget to your page with `kind="action"` and your adapter's fields.
 
 Applications approached so far: Imole (primary, solar installments) and Veriga (backup). An integration appears in the app only once its adapter is deployed and verified.
+
+## Examples
+
+| Example | Uses | What it shows |
+|---|---|---|
+| `examples/basic-checkout` | Pay, plain HTML | A shop page that marks an order paid only when its own QUSDC balance on QIE rises |
+| `examples/imole-integration` | Action (`ImoleAdapter`), plain HTML | Topping up Imole's public demo solar kit, read back from `kitStatus` on QIE |
+| `examples/sureword` | Arrive, React | A complete application: backed commercial promises on QIE, with reserves funded from Base. It uses the widget like any outside developer, with its own lockfile and no access to Landfall's internals. Its recorded runs on testnet and mainnet are in `examples/sureword/docs/results` |
+
+Each example is labelled with what it is: a reference integration, not a partnership. Imole's demo kit is the one its README opens to public payments.

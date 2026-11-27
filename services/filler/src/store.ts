@@ -1,6 +1,8 @@
 import type { Intent } from "@landfall/protocol";
-import { fromJson, toJson } from "@landfall/sdk";
+import { type QuoteCosts, fromJson, toJson } from "@landfall/sdk";
 import type { Hex } from "viem";
+
+import type { Market } from "./market.js";
 
 /**
  * received   validated and accepted; the Base lock is being submitted
@@ -12,6 +14,22 @@ import type { Hex } from "viem";
  * rejected   the lock could not be submitted (the authorization expired or was cancelled)
  */
 export type IntentStatus = "received" | "locked" | "filled" | "settled" | "redeemed" | "expired" | "rejected";
+
+/** One transaction the filler paid for, as its receipt reports it; the economics ledger's actual costs come from these. */
+export interface Spend {
+  purpose: "lock" | "fill" | "redeem" | "fillRefund" | "lockRefund" | "claimResubmission";
+  chain: "source" | "destination";
+  tx: Hex;
+  /** False for a transaction that was mined but reverted: its gas is still spent. */
+  ok: boolean;
+  gasUsed: bigint;
+  gasPrice: bigint;
+  /** Base's L1 data fee (OP Stack receipts); zero on QIE. */
+  l1Fee: bigint;
+  /** Native value sent with it: a fill's gas drop plus the claim key's grant. */
+  value: bigint;
+  at: number;
+}
 
 export interface IntentRecord {
   id: Hex;
@@ -26,6 +44,10 @@ export interface IntentRecord {
   refundTxs: Hex[];
   secret: Hex | null;
   error: string | null;
+  /** The fee, itemized as it was re-priced on acceptance, and the market it was priced from. */
+  quoted?: QuoteCosts;
+  pricesAt?: Omit<Market, "at" | "degraded">;
+  spend?: Spend[];
   createdAt: number;
   updatedAt: number;
 }

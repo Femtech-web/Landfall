@@ -13,7 +13,8 @@ import { keccak256 } from "viem";
  *
  * Independently of the mode, `fillTransaction: "intrinsic"` answers eth_fillTransaction the way QIE nodes do: with
  * a gas limit covering only the intrinsic cost, as if the call were never executed. `estimateScale` scales every
- * eth_estimateGas answer, to emulate estimates with too little headroom.
+ * eth_estimateGas answer, to emulate estimates with too little headroom. `legacyReceipts` drops effectiveGasPrice
+ * from receipts, as QIE mainnet nodes do for legacy transactions.
  */
 export type ProxyMode = "pass" | "down" | "blackhole" | "lie";
 
@@ -24,6 +25,7 @@ export interface RpcProxy {
   lie: { to: string; selector: string; result: string } | null;
   fillTransaction: "intrinsic" | null;
   estimateScale: number | null;
+  legacyReceipts: boolean;
   readonly bodies: string[];
   close(): Promise<void>;
 }
@@ -35,6 +37,7 @@ export async function startProxy(upstream: string): Promise<RpcProxy> {
     lie: null,
     fillTransaction: null,
     estimateScale: null,
+    legacyReceipts: false,
     bodies: [],
     close: async () => {},
   };
@@ -67,7 +70,8 @@ export async function startProxy(upstream: string): Promise<RpcProxy> {
       return;
     }
     const upstreamResponse = await fetch(upstream, { method: "POST", headers: { "content-type": "application/json" }, body });
-    res.writeHead(upstreamResponse.status, { "content-type": "application/json" }).end(await upstreamResponse.text());
+    const text = await upstreamResponse.text();
+    res.writeHead(upstreamResponse.status, { "content-type": "application/json" }).end(state.legacyReceipts ? withoutEffectiveGasPrice(calls, text) : text);
   });
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -103,6 +107,14 @@ async function intrinsicFill(upstream: string, tx: { from: string; to?: string; 
     raw: "0x",
     tx: { type: "0x0", chainId, nonce, from: tx.from, to: tx.to, value: tx.value ?? "0x0", input, gas: `0x${intrinsic.toString(16)}`, gasPrice },
   };
+}
+
+function withoutEffectiveGasPrice(calls: { id: unknown; method: string }[], text: string): string {
+  const receipts = new Set(calls.filter((c) => c.method === "eth_getTransactionReceipt").map((c) => c.id));
+  if (receipts.size === 0) return text;
+  const parsed = JSON.parse(text);
+  for (const r of Array.isArray(parsed) ? parsed : [parsed]) if (receipts.has(r.id) && r.result) delete r.result.effectiveGasPrice;
+  return JSON.stringify(parsed);
 }
 
 function respond(res: ServerResponse, body: unknown) {

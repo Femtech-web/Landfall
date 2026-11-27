@@ -1,0 +1,1 @@
+{"operation":"send-base-usdc","startedAt":"2026-11-27T12:11:31.916Z","elapsedSeconds":2,"from":"filler","to":"tester","amount":"3","token":"usdc","steps":[{"at":"2026-11-27T12:11:34.109Z","chain":"base","step":"USDC filler → tester","tx":"0xec73963971d7bc2eb1f274d797ba26888ee8f69bdf9c577d931b0a2d9ff0b27a","feeNative":"0.000000374056683887 ETH","note":"3 USDC"}]}

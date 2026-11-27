@@ -1,0 +1,1 @@
+{"operation":"send-qie-native","startedAt":"2026-11-27T12:11:12.186Z","elapsedSeconds":9,"from":"filler","to":"operator","amount":"0.5","token":"QIE","steps":[{"at":"2026-11-27T12:11:20.876Z","chain":"qie","step":"QIE filler → operator","tx":"0x88f6aca4c70cf1e8714bcd4d0f50fd87858c5d19bf365eb4fe53c3a0008c580d","feeNative":"0.000023625 QIE","note":"0.5 QIE"}]}

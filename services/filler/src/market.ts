@@ -11,24 +11,39 @@ export interface Market {
   baseL1Fee: { lock: bigint; redeem: bigint };
   /** QIE mainnet gas price (wei). */
   qieGasPrice: bigint;
+  /** Ethereum mainnet gas price (wei): the rebalancing route's leg through QIE's Ethereum bridge. */
+  ethereumGasPrice: bigint;
   /** Unix seconds of the reading. */
   at: number;
-  /** True when a source failed and a stand-in was used for it. */
-  degraded: boolean;
+  /** Sources that failed on this reading and were replaced by a recent value or a conservative stand-in. */
+  degraded: string[];
 }
 
 export interface MarketSource {
   read(): Promise<Market>;
 }
 
+type Reading = Omit<Market, "at" | "degraded">;
+
+/** One reader per input, so each can fail, be replaced and be tested on its own. */
+export interface MarketReaders {
+  ethUsd(): Promise<number>;
+  qieUsd(): Promise<number>;
+  baseGasPrice(): Promise<bigint>;
+  baseL1Fee(unsignedTxBytes: bigint): Promise<bigint>;
+  qieGasPrice(): Promise<bigint>;
+  ethereumGasPrice(): Promise<bigint>;
+}
+
 /** Conservative stand-ins, used only when a live source fails: they overstate costs, so a quote never loses money. */
-export const FALLBACK = {
+export const FALLBACK: Reading = {
   ethUsd: 6_000,
   qieUsd: 1,
   baseGasPrice: 100_000_000n,
   baseL1Fee: { lock: 10_000_000_000_000n, redeem: 1_000_000_000_000n },
   qieGasPrice: 10_000_000_000n,
-} as const;
+  ethereumGasPrice: 50_000_000_000n,
+};
 
 const CHAINLINK_ETH_USD_BASE = "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70";
 const GAS_PRICE_ORACLE = "0x420000000000000000000000000000000000000F";
@@ -36,31 +51,75 @@ const chainlinkAbi = parseAbi(["function latestRoundData() view returns (uint80,
 const oracleAbi = parseAbi(["function getL1FeeUpperBound(uint256 unsignedTxSize) view returns (uint256)"]);
 /** Unsigned transaction sizes (bytes): a lock carries the whole intent and the signature. */
 const TX_BYTES = { lock: 1_700n, redeem: 150n };
-const CHAINLINK_MAX_AGE = 2 * 3600;
+/** Chainlink's ETH/USD heartbeat on Base is 20 minutes; an answer older than this is treated as a failed read. */
+export const CHAINLINK_MAX_AGE = 2 * 3600;
 
-type Reading = Omit<Market, "at" | "degraded">;
+/** Public mainnet readers: Chainlink ETH/USD on Base, QIE/USD from MEXC then CoinGecko, and each chain's gas price. */
+export function liveReaders(now: () => number = () => Date.now()): MarketReaders {
+  const client = (urls: readonly string[]) => createPublicClient({ transport: fallback(urls.map((u) => http(u))), cacheTime: 0 }) as PublicClient;
+  const base = client(SOURCE_CHAINS.base.rpcUrls);
+  const qie = client(QIE.rpcUrls);
+  const ethereum = client(["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"]);
+  const json = async (url: string, read: (body: Record<string, any>) => unknown) => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    const price = Number(read((await response.json()) as Record<string, any>));
+    if (!Number.isFinite(price) || price <= 0) throw new Error(`${url}: no price`);
+    return price;
+  };
+  return {
+    async ethUsd() {
+      const [, answer, , updatedAt] = await base.readContract({ address: CHAINLINK_ETH_USD_BASE, abi: chainlinkAbi, functionName: "latestRoundData" });
+      if (answer <= 0n || Number(updatedAt) < now() / 1000 - CHAINLINK_MAX_AGE) throw new Error("Chainlink ETH/USD is stale");
+      return Number(answer) / 1e8;
+    },
+    async qieUsd() {
+      try {
+        return await json("https://api.mexc.com/api/v3/ticker/price?symbol=QIEUSDT", (b) => b.price);
+      } catch {
+        return json("https://api.coingecko.com/api/v3/simple/price?ids=qie&vs_currencies=usd", (b) => b.qie?.usd);
+      }
+    },
+    baseGasPrice: () => base.getGasPrice(),
+    baseL1Fee: (bytes) => base.readContract({ address: GAS_PRICE_ORACLE, abi: oracleAbi, functionName: "getL1FeeUpperBound", args: [bytes] }),
+    qieGasPrice: () => qie.getGasPrice(),
+    // The filler chooses when to rebalance and waits out spikes (ops --max-eth-base-fee), so a cycle is priced at the
+    // 25th percentile base fee of the last ~3.4 hours (1,024 blocks), not at the moment's price. Measured 2026-11-27:
+    // 0.049 → 2.1 gwei within an hour, and an hour-median priced inside that spike charged 2.6% for rebalancing.
+    async ethereumGasPrice() {
+      const history = await ethereum.getFeeHistory({ blockCount: 1024, rewardPercentiles: [] });
+      const fees = [...history.baseFeePerGas].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      return fees[Math.floor(fees.length / 4)]!;
+    },
+  };
+}
 
 /**
- * Live mainnet market data from public sources: Chainlink ETH/USD on Base, QIE/USD from MEXC then CoinGecko, and both
- * chains' gas prices. Cached for `ttlMs`. A failed source falls back to its last good value for `staleMs`, then to
- * the conservative FALLBACK.
+ * Mainnet market data, cached for `ttlMs`. A failed source falls back to its last good value while that is younger
+ * than `staleMs`, then to the conservative FALLBACK, and the reading names it in `degraded`.
  */
 export class LiveMarket implements MarketSource {
-  private readonly base: PublicClient;
-  private readonly qie: PublicClient;
   private cached: Market | null = null;
   private inflight: Promise<Market> | null = null;
-  private lastGood: { reading: Reading; at: number } | null = null;
+  private lastGood: Partial<Record<keyof Reading, { value: unknown; at: number }>> = {};
+  private readonly readers: MarketReaders;
+  private readonly now: () => number;
 
   constructor(
-    private readonly options: { ttlMs?: number; staleMs?: number; log?: (event: string, data: Record<string, unknown>) => void } = {},
+    private readonly options: {
+      ttlMs?: number;
+      staleMs?: number;
+      readers?: MarketReaders;
+      now?: () => number;
+      log?: (event: string, data: Record<string, unknown>) => void;
+    } = {},
   ) {
-    this.base = createPublicClient({ transport: fallback(SOURCE_CHAINS.base.rpcUrls.map((u) => http(u))), cacheTime: 0 }) as PublicClient;
-    this.qie = createPublicClient({ transport: fallback(QIE.rpcUrls.map((u) => http(u))), cacheTime: 0 }) as PublicClient;
+    this.now = options.now ?? (() => Date.now());
+    this.readers = options.readers ?? liveReaders(this.now);
   }
 
   async read(): Promise<Market> {
-    if (this.cached && Date.now() - this.cached.at * 1000 < (this.options.ttlMs ?? 60_000)) return this.cached;
+    if (this.cached && this.now() - this.cached.at * 1000 < (this.options.ttlMs ?? 60_000)) return this.cached;
     this.inflight ??= this.refresh().finally(() => {
       this.inflight = null;
     });
@@ -68,56 +127,41 @@ export class LiveMarket implements MarketSource {
   }
 
   private async refresh(): Promise<Market> {
-    const [ethUsd, qieUsd, baseGasPrice, lockL1, redeemL1, qieGasPrice] = await Promise.allSettled([
-      this.ethUsd(),
-      this.qieUsd(),
-      this.base.getGasPrice(),
-      this.base.readContract({ address: GAS_PRICE_ORACLE, abi: oracleAbi, functionName: "getL1FeeUpperBound", args: [TX_BYTES.lock] }),
-      this.base.readContract({ address: GAS_PRICE_ORACLE, abi: oracleAbi, functionName: "getL1FeeUpperBound", args: [TX_BYTES.redeem] }),
-      this.qie.getGasPrice(),
+    const r = this.readers;
+    const [ethUsd, qieUsd, baseGasPrice, lockL1, redeemL1, qieGasPrice, ethereumGasPrice] = await Promise.allSettled([
+      r.ethUsd(),
+      r.qieUsd(),
+      r.baseGasPrice(),
+      r.baseL1Fee(TX_BYTES.lock),
+      r.baseL1Fee(TX_BYTES.redeem),
+      r.qieGasPrice(),
+      r.ethereumGasPrice(),
     ]);
-    const recent = this.lastGood && Date.now() - this.lastGood.at < (this.options.staleMs ?? 30 * 60_000) ? this.lastGood.reading : null;
-    let degraded = false;
-    const pick = <T>(result: PromiseSettledResult<T>, source: string, previous: T | undefined, standIn: T): T => {
-      if (result.status === "fulfilled") return result.value;
-      degraded = true;
-      this.options.log?.("market.sourceFailed", { source, error: String(result.reason).split("\n")[0] });
-      return previous ?? standIn;
+    const degraded: string[] = [];
+    const pick = <K extends keyof Reading>(key: K, result: PromiseSettledResult<Reading[K]>): Reading[K] => {
+      const now = this.now();
+      if (result.status === "fulfilled") {
+        this.lastGood[key] = { value: result.value, at: now };
+        return result.value;
+      }
+      degraded.push(key);
+      this.options.log?.("market.sourceFailed", { source: key, error: String(result.reason).split("\n")[0] });
+      const previous = this.lastGood[key];
+      return previous && now - previous.at < (this.options.staleMs ?? 30 * 60_000) ? (previous.value as Reading[K]) : FALLBACK[key];
     };
+    const both = <T>(a: PromiseSettledResult<T>, b: PromiseSettledResult<T>): PromiseSettledResult<[T, T]> =>
+      a.status === "fulfilled" && b.status === "fulfilled" ? { status: "fulfilled", value: [a.value, b.value] } : { status: "rejected", reason: a.status === "rejected" ? a.reason : (b as PromiseRejectedResult).reason };
+    const l1 = both(lockL1, redeemL1);
     const reading: Reading = {
-      ethUsd: pick(ethUsd, "ethUsd", recent?.ethUsd, FALLBACK.ethUsd),
-      qieUsd: pick(qieUsd, "qieUsd", recent?.qieUsd, FALLBACK.qieUsd),
-      baseGasPrice: pick(baseGasPrice, "baseGasPrice", recent?.baseGasPrice, FALLBACK.baseGasPrice),
-      baseL1Fee: {
-        lock: pick(lockL1, "baseL1Fee", recent?.baseL1Fee.lock, FALLBACK.baseL1Fee.lock),
-        redeem: pick(redeemL1, "baseL1Fee", recent?.baseL1Fee.redeem, FALLBACK.baseL1Fee.redeem),
-      },
-      qieGasPrice: pick(qieGasPrice, "qieGasPrice", recent?.qieGasPrice, FALLBACK.qieGasPrice),
+      ethUsd: pick("ethUsd", ethUsd),
+      qieUsd: pick("qieUsd", qieUsd),
+      baseGasPrice: pick("baseGasPrice", baseGasPrice),
+      baseL1Fee: pick("baseL1Fee", l1.status === "fulfilled" ? { status: "fulfilled", value: { lock: l1.value[0], redeem: l1.value[1] } } : l1),
+      qieGasPrice: pick("qieGasPrice", qieGasPrice),
+      ethereumGasPrice: pick("ethereumGasPrice", ethereumGasPrice),
     };
-    if (!degraded) this.lastGood = { reading, at: Date.now() };
-    this.cached = { ...reading, at: Math.floor(Date.now() / 1000), degraded };
+    this.cached = { ...reading, at: Math.floor(this.now() / 1000), degraded };
     return this.cached;
-  }
-
-  private async ethUsd(): Promise<number> {
-    const [, answer, , updatedAt] = await this.base.readContract({ address: CHAINLINK_ETH_USD_BASE, abi: chainlinkAbi, functionName: "latestRoundData" });
-    if (answer <= 0n || Number(updatedAt) < Date.now() / 1000 - CHAINLINK_MAX_AGE) throw new Error("Chainlink ETH/USD is stale");
-    return Number(answer) / 1e8;
-  }
-
-  private async qieUsd(): Promise<number> {
-    const get = async (url: string, read: (body: Record<string, any>) => unknown) => {
-      const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
-      if (!response.ok) throw new Error(`${url}: ${response.status}`);
-      const price = Number(read((await response.json()) as Record<string, any>));
-      if (!Number.isFinite(price) || price <= 0) throw new Error(`${url}: no price`);
-      return price;
-    };
-    try {
-      return await get("https://api.mexc.com/api/v3/ticker/price?symbol=QIEUSDT", (b) => b.price);
-    } catch {
-      return get("https://api.coingecko.com/api/v3/simple/price?ids=qie&vs_currencies=usd", (b) => b.qie?.usd);
-    }
   }
 }
 
@@ -126,6 +170,6 @@ export class FixedMarket implements MarketSource {
   constructor(private readonly reading: Reading) {}
 
   async read(): Promise<Market> {
-    return { ...this.reading, at: Math.floor(Date.now() / 1000), degraded: false };
+    return { ...this.reading, at: Math.floor(Date.now() / 1000), degraded: [] };
   }
 }

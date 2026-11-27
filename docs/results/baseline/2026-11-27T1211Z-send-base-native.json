@@ -1,0 +1,1 @@
+{"operation":"send-base-native","startedAt":"2026-11-27T12:11:29.418Z","elapsedSeconds":2,"from":"deployer","to":"filler","amount":"0.0002","token":"ETH","steps":[{"at":"2026-11-27T12:11:31.081Z","chain":"base","step":"ETH deployer → filler","tx":"0xb96f2dcb322205ec83f19973814906c0f19d1a883ae2fbdc4ea8cad55efcefe7","feeNative":"0.000000126996143361 ETH","note":"0.0002 ETH"}]}

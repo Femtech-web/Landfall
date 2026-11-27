@@ -1,0 +1,10 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "experimentalDecorators": true,
+    "noEmit": true,
+    "paths": { "@uselandfall/widget": ["../src/index.ts"] }
+  },
+  "include": ["*.ts", "../test/angular.test.ts"]
+}

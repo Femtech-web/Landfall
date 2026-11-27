@@ -10,11 +10,6 @@ export class Rejected extends Error {
   override readonly name = "Rejected";
 }
 
-function refundTipFor(config: NetworkConfig, amountIn: bigint): bigint {
-  const twentieth = amountIn / 20n;
-  return twentieth < config.policy.maxRefundTip ? twentieth : config.policy.maxRefundTip;
-}
-
 /** The filler's quote for a request, priced from its costs (`priced`), or a rejection explaining why it will not fill. */
 export function quote(
   config: NetworkConfig,
@@ -48,11 +43,11 @@ export function quote(
     amountOut,
     gasDrop: priced.gasDrop,
     claimantGas: priced.claimantGas,
-    maxRefundTip: refundTipFor(config, request.amountIn),
+    maxRefundTip: priced.refundTip,
     windows: p.windows,
     expiresAt: now + p.quoteTtl,
     costs: priced.costs,
-    prices: { ethUsd: market.ethUsd, qieUsd: market.qieUsd, at: market.at },
+    prices: { ethUsd: market.ethUsd, qieUsd: market.qieUsd, at: market.at, ...(market.degraded.length ? { degraded: market.degraded } : {}) },
   };
 }
 
@@ -91,7 +86,8 @@ export function validateIntent(
   if (destination.gasDrop > p.gasDrop) throw new Rejected("gas drop exceeds the policy");
   const maxGrant = priced.claimantGas * 2n < p.maxClaimantGas ? priced.claimantGas * 2n : p.maxClaimantGas;
   if (destination.claimantGas > maxGrant) throw new Rejected("claim gas grant exceeds the quote");
-  if (source.maxRefundTip > refundTipFor(config, source.amountIn)) throw new Rejected("refund tip exceeds quote");
+  const maxTip = priced.refundTip * 2n > p.minRefundTip ? priced.refundTip * 2n : p.minRefundTip;
+  if (source.maxRefundTip > maxTip) throw new Rejected("refund tip exceeds quote");
 
   if (action.kind === ActionKind.Action) {
     if (!config.destination.adapters.some((a) => same(a, action.adapter))) throw new Rejected("adapter not supported");

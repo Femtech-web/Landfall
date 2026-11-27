@@ -50,8 +50,8 @@ export interface Quote {
   expiresAt: number;
   /** The fee, itemized. Optional for compatibility with fillers that do not itemize. */
   costs?: QuoteCosts;
-  /** The prices the costs were computed from (USD per ETH and per QIE). */
-  prices?: { ethUsd: number; qieUsd: number; at: number };
+  /** The prices the costs were computed from (USD per ETH and per QIE), and any source that had to fall back. */
+  prices?: { ethUsd: number; qieUsd: number; at: number; degraded?: string[] };
 }
 
 export interface Relayer {

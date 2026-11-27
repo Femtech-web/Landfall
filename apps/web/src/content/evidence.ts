@@ -87,6 +87,19 @@ export interface Incident {
 /** Defects that only live conditions exposed. Each was fixed with a test that fails without the fix. */
 export const INCIDENTS: Incident[] = [
   {
+    found: "First mainnet intent",
+    label: "mainnet",
+    problem:
+      "The filler had never approved the new mainnet executor to pull its QUSDC (on testnet it had been approved by hand), so the first fill failed. The depositor's 1 USDC stayed locked, the secret was never revealed, and the lock refunds on Base after expiry.",
+    fix: "The engine approves the executor itself before a fill when the allowance is short, /v1/health reports it, and a test starts from zero allowance.",
+  },
+  {
+    found: "Mainnet official route",
+    label: "mainnet",
+    problem: "The operations CLI sent a QIE approve through plain viem; QIE's eth_fillTransaction gave it intrinsic gas only and it reverted (about $0.000005).",
+    fix: "The QIE transport guard now lives in @landfall/protocol and is shared by the filler and the CLI.",
+  },
+  {
     found: "QIE testnet keeper",
     label: "testnet",
     problem: "QIE nodes answer eth_fillTransaction with the intrinsic gas only, so refunds prepared by viem ran out of gas, and were logged as done.",

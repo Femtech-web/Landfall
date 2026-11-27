@@ -3,6 +3,7 @@ import { type MouseEvent, useMemo } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 
 import security from "../../../../../docs/security/settlement-guarantees.md?raw";
+import { CodeTabs, segments } from "./CodeTabs";
 import styles from "./DocsPage.module.css";
 
 const pages = import.meta.glob<string>("../../content/docs/*.md", { query: "?raw", import: "default", eager: true });
@@ -23,7 +24,10 @@ export function DocsPage() {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
   const doc = DOCS.find((d) => d.slug === slug) ?? DOCS[0]!;
-  const html = useMemo(() => marked.parse(doc.body, { async: false, gfm: true }), [doc]);
+  const parts = useMemo(
+    () => segments(doc.body).map((s) => (s.kind === "markdown" ? { ...s, html: marked.parse(s.text, { async: false, gfm: true }) } : s)),
+    [doc],
+  );
   const index = DOCS.indexOf(doc);
   const next = DOCS[index + 1];
 
@@ -48,7 +52,7 @@ export function DocsPage() {
         ))}
       </nav>
       <article className={styles.prose} onClick={onClick}>
-        <div dangerouslySetInnerHTML={{ __html: html }} />
+        {parts.map((part, i) => (part.kind === "tabs" ? <CodeTabs key={i} tabs={part.tabs} /> : <div key={i} dangerouslySetInnerHTML={{ __html: part.html }} />))}
         {next && (
           <NavLink to={`/docs/${next.slug}`} className={styles.next ?? ""}>
             <span className="eyebrow">Next</span>

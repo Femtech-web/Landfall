@@ -1,0 +1,10 @@
+{
+  "chainId": 1983,
+  "deployedAtBlock": 10006571,
+  "freeIds": "0x814b14BAdE84d283f6c22677Ad424f581fb92940",
+  "maxHeld": 1000000000000,
+  "network": "testnet",
+  "paidIds": "0x35Ce2E5d44261Acd8be74d4F91775B545DE8461F",
+  "sureword": "0x4a22b78EA95A8F8A9590dC7a2F7834f533a157E9",
+  "token": "0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716"
+}

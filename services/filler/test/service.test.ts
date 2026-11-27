@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 
 import { serve } from "@hono/node-server";
 import { destinationExecutorAbi, sourceEscrowAbi } from "@landfall/protocol";
-import { HttpRelayer, LandfallClient, MemoryStore, type Session, toJson } from "@landfall/sdk";
+import { HttpRelayer, LandfallClient, MemoryStore, type Session, fromJson, toJson } from "@landfall/sdk";
 import {
   ACCOUNTS,
   type Deployment,
@@ -44,6 +44,7 @@ const market = new FixedMarket({
   baseGasPrice: 10_000_000n,
   baseL1Fee: { lock: 10_000_000_000n, redeem: 1_000_000_000n },
   qieGasPrice: 1_000_000_000n,
+  ethereumGasPrice: 50_000_000n,
 });
 const now = () => Math.floor(Date.now() / 1000) + offset;
 
@@ -103,8 +104,8 @@ beforeAll(async () => {
     source: { chainId: 8453, rpcUrls: [base.url], escrow: d.escrow, usdc: d.usdc, confirmations: 1, fromBlock: 0n },
     destination: { chainId: 1990, rpcUrls: [qie.url], executor: d.executor, qusdc: d.qusdc, adapters: [d.sinkAdapter, d.revertingAdapter], fromBlock: 0n },
     policy: {
-      marginBps: 10n, minMargin: 2_000n, rebalanceBps: 25n, costSafetyBps: 15_000n, minAmount: 100_000n, maxAmount: 100_000_000n,
-      gasDrop: 10n ** 16n, minClaimantGas: 10n ** 15n, maxClaimantGas: 10n ** 17n, maxRefundTip: 50_000n, maxActionGas: 500_000n,
+      marginBps: 10n, minMargin: 2_000n, rebalanceBatch: 25_000_000n, costSafetyBps: 15_000n, minAmount: 100_000n, maxAmount: 100_000_000n,
+      gasDrop: 10n ** 16n, minClaimantGas: 10n ** 15n, maxClaimantGas: 10n ** 17n, minRefundTip: 2_000n, maxRefundTip: 50_000n, maxActionGas: 500_000n,
       windows: { lock: 600, fill: 300, claim: 1_500, settlementGap: 10_800 },
       quoteTtl: 120,
     },
@@ -146,6 +147,14 @@ describe("over HTTP, end to end", () => {
 
     const status = await (await fetch(`${apiUrl}/v1/intents/${session.id}`)).json();
     expect(status.status).toBe("redeemed");
+
+    // The ledger holds the real receipts: lock and redemption on Base, the fill on QIE, all successful.
+    expect(record.spend!.map((s) => `${s.purpose}:${s.ok}`)).toEqual(["lock:true", "fill:true", "redeem:true"]);
+    expect(record.quoted).toBeDefined();
+    const books = fromJson<{ intents: { completed: number }; revenue: { fees: bigint }; costs: { total: bigint } }>(await (await fetch(`${apiUrl}/v1/economics`)).text());
+    expect(books.intents.completed).toBeGreaterThanOrEqual(1);
+    expect(books.revenue.fees).toBeGreaterThan(0n);
+    expect(books.costs.total).toBeGreaterThan(0n);
   });
 
   it("pays a QIE ID without a gas drop: the fee carries no gas line, and no QIE is delivered", async () => {
@@ -249,6 +258,7 @@ describe("keeper", () => {
     const record = store.get(session.id)!;
     expect(record.status).toBe("expired");
     expect(record.refundTxs).toHaveLength(2);
+    expect(record.spend!.map((s) => s.purpose)).toEqual(["lock", "fill", "fillRefund", "lockRefund"]);
 
     // Other open intents may unwind in the same ticks, so check this intent's own refund events.
     const qieReader = createPublicClient({ transport: http(qie.url) });
@@ -307,10 +317,11 @@ describe("keeper", () => {
     store.setCursor("revealed", cursor);
   });
 
-  it("fills and refunds through an endpoint with QIE's gas quirks: intrinsic-only eth_fillTransaction, tight estimates", async () => {
+  it("fills and refunds through an endpoint with QIE's gas quirks: intrinsic-only eth_fillTransaction, tight estimates, receipts without effectiveGasPrice", async () => {
     const proxy = await startProxy(qie.url);
     proxy.fillTransaction = "intrinsic";
     proxy.estimateScale = 0.85;
+    proxy.legacyReceipts = true;
     try {
       // The trap is real: a plain viem write prepared through this endpoint gets only the intrinsic gas.
       const chain = defineChain({ id: 1990, name: "QIE", nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 }, rpcUrls: { default: { http: [proxy.url] } } });
@@ -337,9 +348,35 @@ describe("keeper", () => {
       const fill = await createPublicClient({ transport: http(qie.url) }).readContract({ address: d.executor, abi: destinationExecutorAbi, functionName: "fills", args: [session.id] });
       expect(fill[0]).toBe(3);
       expect(proxy.bodies.some((b) => b.includes("eth_fillTransaction"))).toBe(true);
+
+      const reader = createPublicClient({ transport: http(qie.url) });
+      for (const spend of store.get(session.id)!.spend!.filter((s) => s.chain === "destination")) {
+        expect(spend.gasPrice).toBe((await reader.getTransaction({ hash: spend.tx })).gasPrice);
+      }
     } finally {
       await proxy.close();
     }
+  });
+
+  it("repairs spends recorded without a gas price before reporting the books", async () => {
+    const record = store.all().find((r) => r.spend?.some((s) => s.chain === "destination"))!;
+    const original = record.spend!;
+    store.update(record.id, { spend: original.map((s) => (s.chain === "destination" ? { ...s, gasPrice: null as unknown as bigint } : s)) }, record.updatedAt);
+    await engine.economics();
+    expect(store.get(record.id)!.spend).toEqual(original);
+    expect(events).toContain("filler.gasPricesRepaired");
+  });
+
+  it("approves the executor itself when a fresh deployment has no allowance, then fills", async () => {
+    const filler = wallet(qie, ACCOUNTS.filler);
+    const reset = await filler.writeContract({ address: d.qusdc, abi: erc20Abi, functionName: "approve", args: [d.executor, 0n], account: filler.account, chain: filler.chain });
+    await createPublicClient({ transport: http(qie.url) }).waitForTransactionReceipt({ hash: reset });
+    const c = client();
+    const session = await signedSession(c);
+    await c.submit(session.id);
+    await engine.tick();
+    expect(events).toContain("filler.approved");
+    expect(store.get(session.id)!.status).toBe("filled");
   });
 
   it("survives a restart: a fresh engine over the same store resumes open intents", async () => {

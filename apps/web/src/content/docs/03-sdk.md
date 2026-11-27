@@ -25,6 +25,7 @@ const session = await client.prepare({
   fallbackRecipient: depositor,
   acceptFallback: true,
   gasDrop: false, // QIE for gas, paid in the fee; defaults to true for Arrive only
+  // gasDropTo: where that QIE goes; defaults to an Arrive's recipient, otherwise fallbackRecipient
 });
 
 // The fee, itemized: session.costs.{sourceGas, destinationGas, claimGas, gasDrop, rebalancing, margin}
