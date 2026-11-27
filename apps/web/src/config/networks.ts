@@ -1,4 +1,4 @@
-import { QIE, QIE_TESTNET, SOURCE_CHAINS, type UsdcDomain } from "@landfall/protocol";
+import { QIE, QIE_TESTNET, SOURCE_CHAINS, type SourceChainKey, type UsdcDomain, sourceChainsOf } from "@landfall/protocol";
 import { type Address, type Hex, encodeAbiParameters, keccak256, stringToHex } from "viem";
 
 export type NetworkKey = "testnet" | "mainnet";
@@ -22,27 +22,42 @@ export interface AdapterProfile {
   demonstratesFallback?: boolean;
 }
 
+export interface SourceProfile {
+  /** "qie" only on a departure, where the source is QIE. */
+  key: SourceChainKey | "qie";
+  chainId: number;
+  name: string;
+  /** The token that leaves this chain, and the chain's gas token. */
+  symbol: string;
+  native: string;
+  rpcUrls: string[];
+  escrow: Address;
+  usdc: Address;
+  explorer: string;
+  usdcDomain: UsdcDomain;
+  /** An escrow is deployed on this chain, so intents can start here. */
+  live: boolean;
+}
+
 export interface NetworkProfile {
   key: NetworkKey;
+  /** "depart" leaves QIE: `source` is QIE and `qie` (the destination) is Base. */
+  direction: "arrive" | "depart";
   label: string;
   route: string;
   deployed: boolean;
   testTokens: boolean;
-  source: {
-    chainId: number;
-    name: string;
-    rpcUrls: string[];
-    escrow: Address;
-    usdc: Address;
-    explorer: string;
-    usdcDomain: UsdcDomain;
-  };
+  /** The source chain this profile is bound to (Base unless chosen with withSource). */
+  source: SourceProfile;
+  /** Every source chain of this network, live or not, Base first. */
+  sources: SourceProfile[];
   qie: {
     chainId: number;
     name: string;
     rpcUrls: string[];
     executor: Address;
     explorer: string;
+    native: string;
     token: { address: Address; symbol: string };
   };
   qieIds: { free: Address; paid: Address };
@@ -68,12 +83,19 @@ interface DestinationDeployment {
   adapterNames: string[];
 }
 
-const deployments = import.meta.glob<SourceDeployment | DestinationDeployment>("../../../../deployments/*/*.json", {
+interface DepartDestinationDeployment {
+  chainId: number;
+  destinationExecutor: Address;
+  qusdc: Address;
+  noNames: Address;
+}
+
+const deployments = import.meta.glob<SourceDeployment | DestinationDeployment | DepartDestinationDeployment>(["../../../../deployments/*/*.json", "../../../../deployments/*/sources/*.json", "../../../../deployments/*/depart/*.json"], {
   eager: true,
   import: "default",
 });
 
-function deployment<T>(network: NetworkKey, leg: "source" | "destination"): T | null {
+function deployment<T>(network: NetworkKey, leg: string): T | null {
   return (deployments[`../../../../deployments/${network}/${leg}.json`] as T | undefined) ?? null;
 }
 
@@ -117,34 +139,57 @@ function relayerUrl(network: NetworkKey): string {
   return (env as string | undefined) ?? HOSTED_RELAYERS[network];
 }
 
-function build(key: NetworkKey): NetworkProfile {
-  const testnet = key === "testnet";
-  const chain = testnet ? SOURCE_CHAINS.baseSepolia : SOURCE_CHAINS.base;
-  const qie = testnet ? QIE_TESTNET : QIE;
-  const source = deployment<SourceDeployment>(key, "source");
-  const destination = deployment<DestinationDeployment>(key, "destination");
-  const usdc = (source?.usdc ?? chain.usdc) as Address;
-  return {
-    key,
-    label: testnet ? "Testnet sandbox" : "Mainnet",
-    route: testnet ? "Base Sepolia → QIE testnet" : "Base → QIE",
-    deployed: Boolean(source && destination),
-    testTokens: testnet,
-    source: {
+/** A network's source chains: Base's escrow is deployments/<network>/source.json, the others' sources/<chain>.json. */
+function sourcesFor(network: NetworkKey): SourceProfile[] {
+  return sourceChainsOf(network).map((key, i) => {
+    const chain = SOURCE_CHAINS[key];
+    const recorded = deployment<SourceDeployment>(network, i === 0 ? "source" : `sources/${key}`);
+    const usdc = (recorded?.usdc ?? chain.usdc) as Address;
+    return {
+      key,
       chainId: chain.chainId,
       name: chain.name,
       rpcUrls: [...chain.rpcUrls],
-      escrow: source?.sourceEscrow ?? ZERO,
+      escrow: recorded?.sourceEscrow ?? ZERO,
       usdc,
       explorer: chain.explorer,
+      symbol: "USDC",
+      native: "ETH",
       usdcDomain: { name: chain.usdcDomainName, version: "2", chainId: chain.chainId, verifyingContract: usdc },
-    },
+      live: Boolean(recorded),
+    };
+  });
+}
+
+/** The profile bound to one source chain (by key or chain id); unknown chains leave it unchanged. */
+export function withSource(network: NetworkProfile, chain: SourceProfile["key"] | number | bigint | undefined): NetworkProfile {
+  if (chain === undefined) return network;
+  const source = network.sources.find((s) => (typeof chain === "string" ? s.key === chain : s.chainId === Number(chain)));
+  return source && source.chainId !== network.source.chainId ? { ...network, source } : network;
+}
+
+function build(key: NetworkKey): NetworkProfile {
+  const testnet = key === "testnet";
+  const qie = testnet ? QIE_TESTNET : QIE;
+  const sources = sourcesFor(key);
+  const destination = deployment<DestinationDeployment>(key, "destination");
+  const live = sources.filter((s) => s.live).map((s) => s.name);
+  return {
+    key,
+    direction: "arrive",
+    label: testnet ? "Testnet sandbox" : "Mainnet",
+    route: `${live.length ? live.join(", ") : sources[0]!.name} → ${testnet ? "QIE testnet" : "QIE"}`,
+    deployed: Boolean(sources[0]!.live && destination),
+    testTokens: testnet,
+    source: sources[0]!,
+    sources,
     qie: {
       chainId: qie.chainId,
       name: qie.name,
       rpcUrls: [...qie.rpcUrls],
       executor: destination?.destinationExecutor ?? ZERO,
       explorer: qie.explorer,
+      native: "QIE",
       token: { address: destination?.qusdc ?? (testnet ? ZERO : QIE.qusdc), symbol: testnet ? "tQUSDC" : "QUSDC" },
     },
     qieIds: destination ? { free: destination.freeIds, paid: destination.paidIds } : { ...QIE.qieIds },
@@ -159,6 +204,68 @@ function build(key: NetworkKey): NetworkProfile {
 }
 
 export const NETWORKS: Record<NetworkKey, NetworkProfile> = { testnet: build("testnet"), mainnet: build("mainnet") };
+
+/**
+ * The reverse route, QUSDC on QIE out to USDC on Base (deployments/<network>/depart/). Its executor resolves no names
+ * and allows no adapters, so a departure is always an Arrive.
+ */
+function buildDepart(key: NetworkKey): NetworkProfile | null {
+  const recorded = deployment<SourceDeployment>(key, "depart/source");
+  const destination = deployment<DepartDestinationDeployment>(key, "depart/destination");
+  if (!recorded || !destination) return null;
+  const testnet = key === "testnet";
+  const qie = testnet ? QIE_TESTNET : QIE;
+  const base = SOURCE_CHAINS[testnet ? "baseSepolia" : "base"];
+  const symbol = testnet ? "tQUSDC" : "QUSDC";
+  const source: SourceProfile = {
+    key: "qie",
+    chainId: qie.chainId,
+    name: qie.name,
+    symbol,
+    native: "QIE",
+    rpcUrls: [...qie.rpcUrls],
+    escrow: recorded.sourceEscrow,
+    usdc: recorded.usdc,
+    explorer: qie.explorer,
+    // QUSDC has no EIP-3009, so nothing is signed against this domain: the depositor approves and locks instead.
+    usdcDomain: { name: "QUSDC", version: "2", chainId: qie.chainId, verifyingContract: recorded.usdc },
+    live: true,
+  };
+  const env = testnet ? import.meta.env.VITE_RELAYER_TESTNET_DEPART : import.meta.env.VITE_RELAYER_MAINNET_DEPART;
+  return {
+    key,
+    direction: "depart",
+    label: testnet ? "Testnet sandbox" : "Mainnet",
+    route: `${qie.name} → ${base.name}`,
+    deployed: true,
+    testTokens: testnet,
+    source,
+    sources: [source],
+    qie: {
+      chainId: base.chainId,
+      name: base.name,
+      rpcUrls: [...base.rpcUrls],
+      executor: destination.destinationExecutor,
+      explorer: base.explorer,
+      native: "ETH",
+      token: { address: destination.qusdc, symbol: "USDC" },
+    },
+    qieIds: { free: destination.noNames, paid: destination.noNames },
+    adapters: [],
+    relayerUrl: (env as string | undefined) ?? `https://landfall-filler-${key}-depart.truly-learning-app.workers.dev`,
+    sampleNames: [],
+  };
+}
+
+export const DEPARTS: Partial<Record<NetworkKey, NetworkProfile>> = Object.fromEntries(
+  (["testnet", "mainnet"] as const).flatMap((key) => {
+    const profile = buildDepart(key);
+    return profile ? [[key, profile]] : [];
+  }),
+);
+
+/** Every profile this app serves, both directions. */
+export const PROFILES: NetworkProfile[] = [...Object.values(NETWORKS), ...Object.values(DEPARTS)];
 
 export const FAUCETS = {
   usdc: { label: "Circle faucet: 20 USDC on Base Sepolia", url: "https://faucet.circle.com" },

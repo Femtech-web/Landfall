@@ -1,17 +1,22 @@
 import { HttpRelayer, LandfallClient, type Session, WebStorageStore, fromJson } from "@landfall/sdk";
 import type { Hex } from "viem";
 
-import type { NetworkKey, NetworkProfile } from "../config/networks";
+import { DEPARTS, type NetworkProfile } from "../config/networks";
 
-const clients = new Map<NetworkKey, LandfallClient>();
+const clients = new Map<string, LandfallClient>();
 
 export const sessionStore = new WebStorageStore(window.localStorage);
 
-/** One client per network. Sessions live in this browser's storage; the secret never leaves it except in the claim. */
+/**
+ * One client per network and source chain. Sessions live in this browser's storage; the secret never leaves it except
+ * in the claim.
+ */
 export function clientFor(network: NetworkProfile): LandfallClient {
-  let client = clients.get(network.key);
+  const key = `${network.key}:${network.direction}:${network.source.chainId}`;
+  let client = clients.get(key);
   if (!client) {
     client = new LandfallClient({
+      direction: network.direction,
       endpoints: {
         source: { chainId: network.source.chainId, rpcUrls: network.source.rpcUrls, escrow: network.source.escrow },
         qie: { chainId: network.qie.chainId, rpcUrls: network.qie.rpcUrls, executor: network.qie.executor },
@@ -21,16 +26,19 @@ export function clientFor(network: NetworkProfile): LandfallClient {
       qieIds: network.qieIds,
       relayer: new HttpRelayer(network.relayerUrl),
       store: sessionStore,
+      // Ethereum's own gas is most of a small intent's fee there, so the ceiling is higher; the review shows every line.
+      ...(network.source.key === "ethereum" || network.source.key === "sepolia" ? { maxFlatFee: 250_000n } : {}),
     });
-    clients.set(network.key, client);
+    clients.set(key, client);
   }
   return client;
 }
 
-export const sessionsOn = async (network: NetworkProfile): Promise<Session[]> =>
-  (await sessionStore.list())
-    .filter((s) => Number(s.intent.route.srcChainId) === network.source.chainId && s.signature)
-    .sort((a, b) => b.createdAt - a.createdAt);
+/** This browser's intents on a network, in both directions, newest first. */
+export const sessionsOn = async (network: NetworkProfile): Promise<Session[]> => {
+  const chains = [...network.sources, ...(DEPARTS[network.key]?.sources ?? [])].map((c) => c.chainId);
+  return (await sessionStore.list()).filter((s) => chains.includes(Number(s.intent.route.srcChainId)) && s.signature).sort((a, b) => b.createdAt - a.createdAt);
+};
 
 /** What the relayer recorded for an intent: the transactions it and the filler sent. Informational only. */
 export interface RelayerRecord {
@@ -60,7 +68,7 @@ export interface RelayerHealth {
 
 export async function relayerHealth(network: NetworkProfile): Promise<RelayerHealth> {
   try {
-    const get = (path: string) => fetch(new URL(path, network.relayerUrl), { signal: AbortSignal.timeout(6_000) });
+    const get = (path: string) => fetch(new URL(path, network.relayerUrl), { signal: AbortSignal.timeout(12_000) });
     const [health, config] = await Promise.all([get("/v1/health"), get("/v1/config")]);
     if (!health.ok || !config.ok) return { online: false };
     const { inventory } = fromJson<{ inventory: bigint }>(await health.text());
@@ -68,6 +76,25 @@ export async function relayerHealth(network: NetworkProfile): Promise<RelayerHea
     return { online: true, inventory, policy };
   } catch {
     return { online: false };
+  }
+}
+
+const LOCK_PREFIX = "landfall.lock.";
+
+/** A departure's lock is the depositor's own transaction, so only this browser knows its hash. */
+export function rememberLockTx(id: Hex, hash: Hex) {
+  try {
+    localStorage.setItem(LOCK_PREFIX + id.toLowerCase(), hash);
+  } catch {
+    // The logbook links one transaction fewer; the intent itself is unaffected.
+  }
+}
+
+export function lockTxOf(id: Hex): Hex | null {
+  try {
+    return (localStorage.getItem(LOCK_PREFIX + id.toLowerCase()) as Hex | null) ?? null;
+  } catch {
+    return null;
   }
 }
 

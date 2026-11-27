@@ -1,7 +1,8 @@
+import { SOURCE_CHAINS } from "@landfall/protocol";
 import { motion } from "motion/react";
 import { useState } from "react";
 
-import { BROWSER_RUN, INCIDENTS, type Label, SUITES } from "../../content/evidence";
+import { BROWSER_RUN, INCIDENTS, type Label, MAINNET_RUNS, SUITES } from "../../content/evidence";
 import { NETWORKS, txUrl } from "../../config/networks";
 import { Badge, type Tone } from "../../ui/Badge";
 import { Hash } from "../../ui/Hash";
@@ -93,7 +94,7 @@ export function EvidencePage() {
   return (
     <div className={`container ${styles.page}`}>
       <header className={styles.header}>
-        <p className="eyebrow">Evidence center</p>
+        <p className="eyebrow">Transparency</p>
         <h1>Measured, labelled, reproducible.</h1>
         <p className={styles.lede}>
           Every claim Landfall makes is backed by a run you can repeat. Each result carries the label of where it was measured, and a result from one place is never
@@ -112,7 +113,7 @@ export function EvidencePage() {
         <Stat value="51 / 51" label="fork tests against real USDC, QUSDC, QIE ID and Imole" />
         <Stat value={settledTimes.length ? `${median(settledTimes)}s` : "–"} label={`median, signed to settled on testnet (${settledTimes.length} intents)`} />
         <Stat value={`${exposures.filter((r) => r.secretSeenOnlyInClaim).length} / ${exposures.length}`} label="testnet intents where the secret left only inside its own claim" />
-        <Stat value="0" label="mainnet runs so far: none are claimed" />
+        <Stat value={`${MAINNET_RUNS.length} / ${MAINNET_RUNS.length}`} label="mainnet intents settled or refunded, from Base and Ethereum and back out of QIE, every receipt linked below" />
       </Panel>
 
       <section className={styles.section}>
@@ -170,12 +171,32 @@ export function EvidencePage() {
           <h2>Mainnet</h2>
           <Badge tone="sea">Mainnet</Badge>
         </div>
+        <div className={styles.runs}>
+          {MAINNET_RUNS.map((run) => (
+            <article key={run.title} className={styles.run}>
+              <div className={styles.runHead}>
+                <h3>{run.title}</h3>
+                <Badge tone={run.tone}>{run.outcome}</Badge>
+              </div>
+              <p className={styles.muted}>{run.detail}</p>
+              <div className={styles.runTxs}>
+                {run.txs.map((t) => (
+                  <span key={t.hash}>
+                    <span className={styles.runLabel}>{t.label}</span>
+                    <Hash value={t.hash} href={txUrl(t.chain === "qie" ? NETWORKS.mainnet.qie.explorer : SOURCE_CHAINS[t.chain].explorer, t.hash)} />
+                  </span>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
         <div className={styles.pending}>
           <div>
-            <h3>Baseline: the official route today</h3>
+            <h3>Baseline: the official route, measured</h3>
             <p className={styles.muted}>
-              USDC on Base → Ethereum → the QIE stablecoin bridge → mint QUSDC → find QIE for gas → pay. Historical on-chain median for the bridge leg alone: 334 s. The full
-              journey will be measured end to end with the same starting assets as Landfall, and published here with every transaction.
+              USDC on Base → Circle's CCTP → Ethereum → QIE's stablecoin bridge → the QUSD vault. Measured with real funds on 2026-11-27: Circle's attestation took 20 min,
+              the bridge's mint on QIE about 5 min. In all, 25 min 40 s, seven transactions and three gas tokens, before buying any QIE. Every transaction is in
+              docs/results/baseline.
             </p>
           </div>
           <div>
@@ -185,10 +206,6 @@ export function EvidencePage() {
               and 2FA. Then a 24-hour withdrawal hold. The backup goes through BSC: BNB for gas, a swap in a $1.5k pool, and QIE's token bridge (verified on-chain:
               23,463 QIE locked backs all 23,456 wQIE). QIE/USDT trades $216 a day on its busiest exchange. Landfall's gas drop exists because of this.
             </p>
-          </div>
-          <div>
-            <h3>Landfall Stage 1 live loop</h3>
-            <p className={styles.muted}>Arrive, Pay a QIE ID and an Imole installment on mainnet, capped at 2 USDC per intent. Not yet run: nothing here is claimed until it is.</p>
           </div>
         </div>
       </section>

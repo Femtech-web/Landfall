@@ -22,9 +22,10 @@ function harness() {
     baseL1Fee: async (bytes) => reader("baseL1Fee", bytes * 10_000n)(),
     qieGasPrice: reader("qieGasPrice", 1_125_000_000n),
     ethereumGasPrice: reader("ethereumGasPrice", 54_000_000n),
+    sourceGas: async (chainId) => reader(`sourceGas:${chainId}`, { gasPrice: 100_000_000n, l1Fee: { lock: 0n, redeem: 0n } })(),
   };
   const market = new LiveMarket({ readers, now: () => now, ttlMs: 60_000, staleMs: 30 * 60_000 });
-  return { market, calls, failing, advance: (ms: number) => (now += ms) };
+  return { market, readers, now: () => now, calls, failing, advance: (ms: number) => (now += ms) };
 }
 
 describe("market data: cached, stale-aware, never optimistic", () => {
@@ -36,6 +37,20 @@ describe("market data: cached, stale-aware, never optimistic", () => {
     h.advance(61_000);
     await h.market.read();
     expect(h.calls.qieUsd).toBe(2);
+  });
+
+  it("can answer from a recent reading at once while it refreshes in the background", async () => {
+    const h = harness();
+    const recent = new LiveMarket({ readers: h.readers, now: h.now, ttlMs: 60_000, serveStaleMs: 5 * 60_000 });
+    const first = await recent.read();
+    h.advance(61_000);
+    expect(await recent.read()).toBe(first);
+    expect(h.calls.qieUsd).toBe(2);
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await recent.read()).at).toBeGreaterThan(first.at);
+    h.advance(6 * 60_000);
+    const late = recent.read();
+    expect(await late).not.toBe(first);
   });
 
   it("replaces a failed source with its last good value while that is fresh, and says so", async () => {

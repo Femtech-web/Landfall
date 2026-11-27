@@ -47,6 +47,6 @@ Applications approached so far: Imole (primary, solar installments) and Veriga (
 |---|---|---|
 | `examples/basic-checkout` | Pay, plain HTML | A shop page that marks an order paid only when its own QUSDC balance on QIE rises |
 | `examples/imole-integration` | Action (`ImoleAdapter`), plain HTML | Topping up Imole's public demo solar kit, read back from `kitStatus` on QIE |
-| `examples/sureword` | Arrive, React | A complete application: backed commercial promises on QIE, with reserves funded from Base. It uses the widget like any outside developer, with its own lockfile and no access to Landfall's internals. Its recorded runs on testnet and mainnet are in `examples/sureword/docs/results` |
+| `examples/sureword` ([live](https://sureword-neon.vercel.app)) | Arrive, React | A complete application: backed commercial promises on QIE, with reserves funded from Base. It uses the widget like any outside developer, with its own lockfile and no access to Landfall's internals. Its recorded runs on testnet and mainnet are in `examples/sureword/docs/results` |
 
 Each example is labelled with what it is: a reference integration, not a partnership. Imole's demo kit is the one its README opens to public payments.

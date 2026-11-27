@@ -1,7 +1,8 @@
 import type { QuoteCosts } from "@landfall/sdk";
 
 import type { Market } from "./market.js";
-import { usdcFor } from "./pricing.js";
+import { pricedChainId } from "./config.js";
+import { sourceGasOf, usdcFor } from "./pricing.js";
 import type { IntentRecord, Spend } from "./store.js";
 
 type Prices = Omit<Market, "at" | "degraded">;
@@ -50,21 +51,34 @@ export interface EconomicsSummary {
 const zero = (): ActualCosts => ({ sourceGas: 0n, destinationGas: 0n, claimGas: 0n, gasDrop: 0n, failed: 0n });
 
 /** What a transaction cost in USDC base units, under the summary's valuation. */
-function gasCost(spend: Spend, prices: Prices, actual: boolean): bigint {
-  const source = spend.chain === "source";
-  const wei = actual
-    ? spend.gasUsed * spend.gasPrice + spend.l1Fee
-    : spend.gasUsed * (source ? prices.baseGasPrice : prices.qieGasPrice) + (source ? (spend.purpose === "lock" ? prices.baseL1Fee.lock : prices.baseL1Fee.redeem) : 0n);
-  return usdcFor(wei, source ? prices.ethUsd : prices.qieUsd);
+/** Which side of an intent runs on QIE: the destination for an arrival, the source for a departure. */
+const onQie = (spend: Spend, depart: boolean) => (spend.chain === "destination") !== depart;
+
+function gasCost(spend: Spend, prices: Prices, actual: boolean, depart = false): bigint {
+  const qie = onQie(spend, depart);
+  if (actual) return usdcFor(spend.gasUsed * spend.gasPrice + spend.l1Fee, qie ? prices.qieUsd : prices.ethUsd);
+  if (qie) return usdcFor(spend.gasUsed * prices.qieGasPrice, prices.qieUsd);
+  // Testnet gas units at the matching mainnet's prices; a chain the market did not price falls back to Base's.
+  const gas = (() => {
+    try {
+      return sourceGasOf(prices as Market, pricedChainId(spend.chainId ?? 8453));
+    } catch {
+      return { gasPrice: prices.baseGasPrice, l1Fee: prices.baseL1Fee };
+    }
+  })();
+  const wei = spend.gasUsed * gas.gasPrice + (spend.purpose === "lock" ? gas.l1Fee.lock : gas.l1Fee.redeem);
+  return usdcFor(wei, prices.ethUsd);
 }
 
-export function intentEconomics(record: IntentRecord, current: Prices, actual: boolean): IntentEconomics {
+export function intentEconomics(record: IntentRecord, current: Prices, actual: boolean, depart = false): IntentEconomics {
   const prices = record.pricesAt ?? current;
   const costs = zero();
   let revenue = 0n;
   const { intent } = record;
   for (const spend of record.spend ?? []) {
-    const gas = gasCost(spend, prices, actual);
+    const gas = gasCost(spend, prices, actual, depart);
+    // The claim grant and the gas drop are paid in the destination chain's native token.
+    const destinationUsd = depart ? prices.ethUsd : prices.qieUsd;
     if (!spend.ok) {
       costs.failed += gas;
       continue;
@@ -72,11 +86,11 @@ export function intentEconomics(record: IntentRecord, current: Prices, actual: b
     if (spend.chain === "source") costs.sourceGas += gas;
     else costs.destinationGas += gas;
     if (spend.purpose === "fill") {
-      costs.claimGas += usdcFor(intent.destination.claimantGas, prices.qieUsd);
-      costs.gasDrop += usdcFor(intent.destination.gasDrop, prices.qieUsd);
+      costs.claimGas += usdcFor(intent.destination.claimantGas, destinationUsd);
+      costs.gasDrop += usdcFor(intent.destination.gasDrop, destinationUsd);
     }
     // A fill refund returns the QUSDC and the gas drop to the filler; the claim grant stays with the claim key.
-    if (spend.purpose === "fillRefund") costs.gasDrop -= usdcFor(intent.destination.gasDrop, prices.qieUsd);
+    if (spend.purpose === "fillRefund") costs.gasDrop -= usdcFor(intent.destination.gasDrop, destinationUsd);
     if (spend.purpose === "redeem") revenue += intent.source.amountIn - intent.destination.amountOut;
     // A refund sent by anyone but the depositor earns min(maxRefundTip, amount) (SourceEscrow.refund).
     if (spend.purpose === "lockRefund") revenue += intent.source.maxRefundTip < intent.source.amountIn ? intent.source.maxRefundTip : intent.source.amountIn;
@@ -86,9 +100,9 @@ export function intentEconomics(record: IntentRecord, current: Prices, actual: b
 }
 
 /** The filler's books from its own receipts: what intents earned against what they actually cost. */
-export function summarize(records: IntentRecord[], network: "testnet" | "mainnet" | "local", current: Prices): EconomicsSummary {
+export function summarize(records: IntentRecord[], network: "testnet" | "mainnet" | "local", current: Prices, direction: "arrive" | "depart" = "arrive"): EconomicsSummary {
   const actual = network === "mainnet";
-  const perIntent = records.filter((r) => (r.spend?.length ?? 0) > 0).map((r) => intentEconomics(r, current, actual));
+  const perIntent = records.filter((r) => (r.spend?.length ?? 0) > 0).map((r) => intentEconomics(r, current, actual, direction === "depart"));
   const costs = { ...zero(), total: 0n };
   const quoted = { sourceGas: 0n, destinationGas: 0n, claimGas: 0n, gasDrop: 0n, rebalancing: 0n, margin: 0n };
   let fees = 0n;

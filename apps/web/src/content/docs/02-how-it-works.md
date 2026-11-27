@@ -64,3 +64,17 @@ The client caps the fee at the larger of 1% and 0.05 USDC. A filler re-prices ev
 ## "Execute or deliver", not "execute or refund"
 
 Once the secret is public, the filler can collect on Base, so settlement on QIE can no longer refund you on Base. Settlement therefore guarantees one of two outcomes: the intended action runs, or the QUSDC is delivered to you. Before revealing, your browser asks the executor for a `preview` of the outcome; the preview needs no secret. If the preview says the action would fail and you did not accept delivery, the browser never reveals, and both legs unwind into a refund.
+
+## Leaving QIE
+
+The same protocol runs the other way: QUSDC on QIE out to USDC on Base, on mainnet with the same caps. Roles swap chains: the escrow is on QIE, and the filler fills and you claim on Base.
+
+| | Arriving on QIE | Leaving QIE |
+|---|---|---|
+| You authorize | one EIP-3009 signature; the relayer locks and pays the gas | `approve` for exactly the amount, then `lock`, two QIE transactions you send yourself |
+| Escrow | `SourceEscrow` on Base or Ethereum | `DepartEscrow` on QIE: only the depositor can lock, only inside the lock window |
+| Delivery | QUSDC, plus QIE for gas | USDC on Base, plus ETH for gas |
+| Your claim | on QIE, with a one-time key the filler funds in QIE | on Base, with a one-time key the filler funds in ETH |
+| Refund | on the source chain after expiry, by anyone | on QIE after expiry, by anyone |
+
+QUSDC has neither EIP-3009 nor a permit, which is why leaving takes two transactions instead of a signature. Everything after the lock is unchanged: the secret stays in your browser until every Base endpoint shows the fill, and the recovery file finishes or unwinds it from any device. The Base executor resolves no names and allows no adapters, so a departure is always an Arrive.

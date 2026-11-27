@@ -64,6 +64,7 @@ export function RecordPage() {
   const { network } = useNetwork();
   const params = useParams();
   const who = params.address && isAddress(params.address) ? (getAddress(params.address) as Address) : null;
+  const wallet = useWallet();
   const record = useRead(who && network.deployment ? () => readRecord(network, who) : null, [who, network.key]);
   const list = useRead(who && network.deployment ? () => commitmentsOf(network, who) : null, [who, network.key]);
 
@@ -103,7 +104,7 @@ export function RecordPage() {
         <h3 style={{ marginBottom: 8 }}>As a client</h3>
         {!list.value && <p className="muted">Reading {network.label}…</p>}
         {list.value && asClient.length === 0 && <p className="empty">No commitments as a client yet.</p>}
-        {asClient.length > 0 && <CommitmentList items={asClient} now={now} />}
+        {asClient.length > 0 && <CommitmentList items={asClient} now={now} self={wallet.account?.toLowerCase() === who.toLowerCase()} />}
       </section>
     </div>
   );

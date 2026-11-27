@@ -32,7 +32,8 @@ export async function commitmentsOf(network: ReturnType<typeof useNetwork>["netw
   );
 }
 
-export function CommitmentList({ items, now }: { items: Listed[]; now: bigint }) {
+/** `self` when the list is the viewer's own; a public record speaks in the third person. */
+export function CommitmentList({ items, now, self }: { items: Listed[]; now: bigint; self: boolean }) {
   return (
     <div className="list">
       {items.map((c) => (
@@ -40,7 +41,7 @@ export function CommitmentList({ items, now }: { items: Listed[]; now: bigint })
           <div className="stack tight" style={{ gap: 2 }}>
             <strong>{c.title ?? `Commitment ${short(c.id, 8, 4)}`}</strong>
             <span className="muted" style={{ fontSize: 13.5 }}>
-              {c.role === "client" ? "You promised" : "Promised to you"} · {money(c.state.amount)} · deliver by {date(c.state.deliverBy)}
+              {c.role === "client" ? (self ? "You promised" : "Promised") : self ? "Promised to you" : "Owed to this address"} · {money(c.state.amount)} · deliver by {date(c.state.deliverBy)}
             </span>
           </div>
           <PhaseChip phase={phaseOf(c.state, now)} />
@@ -107,7 +108,7 @@ function Desk({ who }: { who: Address }) {
         {list.error && <p className="notice error">{list.error}</p>}
         {!list.value && !list.error && <p className="muted">Reading {network.label}…</p>}
         {list.value && list.value.length === 0 && <p className="empty">No commitments yet. Draft one, or open a link a client or freelancer sent you.</p>}
-        {list.value && list.value.length > 0 && <CommitmentList items={list.value} now={now} />}
+        {list.value && list.value.length > 0 && <CommitmentList items={list.value} now={now} self />}
       </div>
     </section>
   );

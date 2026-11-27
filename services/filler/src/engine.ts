@@ -7,11 +7,11 @@ import {
   sourceEscrowAbi,
 } from "@landfall/protocol";
 import type { Quote, QuoteRequest } from "@landfall/sdk";
-import { type Address, type Hex, type PublicClient, decodeFunctionData, erc20Abi, maxUint256, toFunctionSelector } from "viem";
+import { type Address, type Hex, type PublicClient, decodeFunctionData, encodeFunctionData, erc20Abi, maxUint256, toFunctionSelector } from "viem";
 
-import type { Clients } from "./chains.js";
+import type { Clients, SourceClients } from "./chains.js";
 import { type EconomicsSummary, summarize } from "./economics.js";
-import type { NetworkConfig } from "./config.js";
+import { type NetworkConfig, type SourceConfig, pricedChainId, sourceOf } from "./config.js";
 import type { Market, MarketSource } from "./market.js";
 import { Rejected, quote, validateIntent } from "./policy.js";
 import { type PriceInput, type Priced, price } from "./pricing.js";
@@ -69,38 +69,51 @@ export class Engine {
   }
 
   async quote(request: QuoteRequest): Promise<Quote> {
+    if (!sourceOf(this.o.config, request.srcChainId)) throw new Rejected("unsupported source chain");
     const action = request.action;
     const input = {
       kind: action.kind,
       amountIn: request.amountIn,
       actionGas: action.kind === "action" ? action.gasLimit : 0n,
       gasDrop: request.gasDrop ?? action.kind === "arrive",
+      srcChainId: pricedChainId(request.srcChainId),
+      direction: this.o.config.direction ?? "arrive",
     };
     const [market, priced, inventory] = await this.priced(input);
     return quote(this.o.config, this.accounts, request, inventory, this.now(), priced, market);
   }
 
-  /** Validate, verify the depositor's signature, persist, and submit the Base lock. */
+  /** Validate, verify the depositor's signature, persist, and submit the lock on its source chain. */
   async accept(intent: Intent, signature: Hex, actionData: Hex): Promise<IntentRecord> {
-    const { config, store, clients } = this.o;
+    const { config, store } = this.o;
+    if (!sourceOf(config, intent.route.srcChainId)) throw new Rejected("intent is for a different source escrow");
     const [market, priced] = await this.priced({
       kind: KIND_NAME[intent.action.kind] ?? "arrive",
       amountIn: intent.source.amountIn,
       actionGas: intent.action.gasLimit,
       gasDrop: intent.destination.gasDrop > 0n,
+      srcChainId: pricedChainId(intent.route.srcChainId),
+      direction: config.direction ?? "arrive",
     });
     validateIntent(config, this.accounts, intent, actionData, this.now(), priced);
     const id = intentId(intent);
     const existing = store.get(id);
     if (existing) return existing;
 
-    const usdcDomain = await this.usdcDomain();
-    const valid = await clients.source.public.verifyTypedData({
-      address: intent.source.depositor,
-      ...receiveAuthorization(intent, usdcDomain),
-      signature,
-    });
-    if (!valid) throw new Rejected("signature does not authorize this intent");
+    if (config.direction === "depart") {
+      // Leaving QIE, the depositor locks the QUSDC themselves; the lock on chain is their authorization.
+      const source = this.src(intent.route.srcChainId);
+      const lock = await source.clients.public.readContract({ address: source.config.escrow, abi: sourceEscrowAbi, functionName: "locks", args: [id] });
+      if (lock[0] !== SOURCE.locked) throw new Rejected("lock the QUSDC on QIE first, then submit");
+    } else {
+      const usdcDomain = await this.usdcDomain(intent.route.srcChainId);
+      const valid = await this.src(intent.route.srcChainId).clients.public.verifyTypedData({
+        address: intent.source.depositor,
+        ...receiveAuthorization(intent, usdcDomain),
+        signature,
+      });
+      if (!valid) throw new Rejected("signature does not authorize this intent");
+    }
 
     const now = this.now();
     store.insert({
@@ -141,18 +154,21 @@ export class Engine {
   }
 
   private async lock(record: IntentRecord): Promise<IntentRecord> {
-    const { store, clients, config } = this.o;
+    const { store } = this.o;
     record = store.get(record.id)!;
     if (record.status !== "received") return record;
-    if ((await this.sourceStatus(record.id)) !== SOURCE.none) return store.update(record.id, { status: "locked" }, this.now());
+    if ((await this.sourceStatus(record)) !== SOURCE.none) return store.update(record.id, { status: "locked" }, this.now());
+    // A departing intent is locked by its depositor, never by the filler.
+    if (this.o.config.direction === "depart") return record;
+    const source = this.src(record.intent.route.srcChainId);
     try {
-      const hash = await clients.source.operator.writeContract({
-        address: config.source.escrow,
+      const hash = await source.clients.operator.writeContract({
+        address: source.config.escrow,
         abi: sourceEscrowAbi,
         functionName: "lock",
         args: [record.intent, record.signature],
       });
-      await this.confirm(record.id, "lock", hash, 0n, config.source.confirmations);
+      await this.confirm(record.id, "lock", hash, 0n, source.config.confirmations);
       this.o.log("intent.locked", { id: record.id, tx: hash });
       return store.update(record.id, { status: "locked", lockTx: hash }, this.now());
     } catch (error) {
@@ -173,7 +189,7 @@ export class Engine {
     const { store, clients, config } = this.o;
     for (const record of store.open().filter((r) => r.status === "locked")) {
       const intent = record.intent;
-      if ((await this.sourceStatus(record.id)) !== SOURCE.locked) continue;
+      if ((await this.sourceStatus(record)) !== SOURCE.locked) continue;
       if ((await this.fillStatus(record.id)) !== DESTINATION.none) {
         store.update(record.id, { status: "filled" }, this.now());
         continue;
@@ -219,6 +235,18 @@ export class Engine {
     this.o.log("filler.approved", { spender: config.destination.executor, tx: hash });
   }
 
+  /**
+   * The operator's redeem or refund on a source escrow. When the source is QIE (a departing intent), its estimates
+   * get the same headroom and legacy type as every other QIE write; DepartEscrow shares SourceEscrow's claim/refund.
+   */
+  private async writeSource(chainId: bigint, data: Hex): Promise<Hex> {
+    const { clients, config } = this.src(chainId);
+    const tx = { to: config.escrow, data };
+    if (this.o.config.direction !== "depart") return clients.operator.sendTransaction(tx);
+    const gas = withHeadroom(await clients.public.estimateGas({ ...tx, account: clients.operator.account }));
+    return clients.operator.sendTransaction({ ...tx, gas, type: "legacy" });
+  }
+
   /** Redeem the Base lock for every one of our fills whose secret was revealed on QIE. */
   private async redeemRevealed(): Promise<void> {
     const { store, clients, config } = this.o;
@@ -246,16 +274,11 @@ export class Engine {
     await this.reconcileSettled();
 
     for (const record of store.open().filter((r) => r.status === "settled" && r.secret)) {
-      if ((await this.sourceStatus(record.id)) !== SOURCE.locked) {
+      if ((await this.sourceStatus(record)) !== SOURCE.locked) {
         store.update(record.id, { status: "redeemed" }, this.now());
         continue;
       }
-      const hash = await clients.source.operator.writeContract({
-        address: config.source.escrow,
-        abi: sourceEscrowAbi,
-        functionName: "claim",
-        args: [record.id, record.secret!],
-      });
+      const hash = await this.writeSource(record.intent.route.srcChainId, encodeFunctionData({ abi: sourceEscrowAbi, functionName: "claim", args: [record.id, record.secret!] }));
       await this.confirm(record.id, "redeem", hash);
       this.o.log("intent.redeemed", { id: record.id, tx: hash });
       store.update(record.id, { status: "redeemed", redeemTx: hash }, this.now());
@@ -291,12 +314,18 @@ export class Engine {
   }
 
   /**
-   * Refund our own expired fills on QIE, and expired Base locks to their depositors (earning the signed tip). Eligibility
-   * is judged on each chain's latest block time, as the contracts judge it, never on the local clock.
+   * Refund our own expired fills on QIE, and expired source locks to their depositors (earning the signed tip).
+   * Eligibility is judged on each chain's latest block time, as the contracts judge it, never on the local clock.
    */
   private async refundExpired(): Promise<void> {
     const { store, clients, config } = this.o;
-    const [qieTime, baseTime] = await Promise.all([this.chainTime(clients.destination.public), this.chainTime(clients.source.public)]);
+    const qieTime = await this.chainTime(clients.destination.public);
+    const sourceTimes = new Map<number, number>();
+    const sourceTime = async (chainId: bigint) => {
+      const id = Number(chainId);
+      if (!sourceTimes.has(id)) sourceTimes.set(id, await this.chainTime(this.src(chainId).clients.public));
+      return sourceTimes.get(id)!;
+    };
     for (const record of store.open()) {
       const t = record.intent.timing;
       const refundTxs = [...record.refundTxs];
@@ -309,13 +338,8 @@ export class Engine {
           await this.confirm(record.id, "fillRefund", hash);
           this.o.log("fill.refunded", { id: record.id, tx: hash });
         }
-        if (baseTime >= Number(t.srcExpiry) && (await this.sourceStatus(record.id)) === SOURCE.locked) {
-          const hash = await clients.source.operator.writeContract({
-            address: config.source.escrow,
-            abi: sourceEscrowAbi,
-            functionName: "refund",
-            args: [record.id],
-          });
+        if ((await sourceTime(record.intent.route.srcChainId)) >= Number(t.srcExpiry) && (await this.sourceStatus(record)) === SOURCE.locked) {
+          const hash = await this.writeSource(record.intent.route.srcChainId, encodeFunctionData({ abi: sourceEscrowAbi, functionName: "refund", args: [record.id] }));
           refundTxs.push(hash);
           await this.confirm(record.id, "lockRefund", hash);
           this.o.log("lock.refunded", { id: record.id, tx: hash });
@@ -325,7 +349,7 @@ export class Engine {
       }
       if (refundTxs.length !== record.refundTxs.length) store.update(record.id, { refundTxs }, this.now());
 
-      const source = await this.sourceStatus(record.id);
+      const source = await this.sourceStatus(record);
       const fill = await this.fillStatus(record.id);
       if (source === SOURCE.refunded && fill !== DESTINATION.filled && record.status !== "settled") {
         store.update(record.id, { status: "expired" }, this.now());
@@ -340,6 +364,14 @@ export class Engine {
   private async resubmitLeaked(): Promise<void> {
     const { store, clients, config } = this.o;
     const latest = await this.scanHead();
+    // A reverted claim still uses its one-time key's nonce, so blocks are read only once a key behind an unsettled
+    // fill has sent something. Reading every block was cheap on QIE but held the engine for a minute on Base.
+    const unsettled = store.open().filter((r) => r.status === "filled");
+    const sent = await Promise.all(unsettled.map((r) => clients.destination.public.getTransactionCount({ address: r.intent.destination.claimant, blockNumber: latest })));
+    if (!sent.some((n) => n > 0)) {
+      store.setCursor("leaked", latest + 1n);
+      return;
+    }
     const start = store.cursor("leaked", latest);
     const end = start + SCAN_BLOCKS_PER_TICK < latest ? start + SCAN_BLOCKS_PER_TICK : latest;
     for (let n = start; n <= end; n++) {
@@ -379,7 +411,7 @@ export class Engine {
   async status(id: Hex) {
     const record = this.o.store.get(id);
     if (!record) return null;
-    const [source, fill] = await Promise.all([this.sourceStatus(id), this.fillStatus(id)]);
+    const [source, fill] = await Promise.all([this.sourceStatus(record), this.fillStatus(id)]);
     return { record, onchain: { source, fill } };
   }
 
@@ -398,9 +430,17 @@ export class Engine {
       clients.destination.public.getBlockNumber(),
       clients.source.public.getBlockNumber(),
     ]);
+    const sources = await Promise.all(
+      [...this.sourceClients().entries()].map(async ([chainId, c]) => {
+        const [operatorGas, block] = await Promise.all([c.public.getBalance({ address: this.accounts.operator }), c.public.getBlockNumber()]);
+        return { chainId, escrow: sourceOf(config, chainId)!.escrow, operatorGas, block };
+      }),
+    );
     const market = await this.o.market.read();
     return {
       network: config.network,
+      /** "depart" serves QIE → Base: the source is QIE and the destination Base, so qieBlock and baseBlock swap. */
+      direction: config.direction ?? "arrive",
       accounts: this.accounts,
       inventory,
       /** QUSDC the executor may pull from the filler; the engine tops this up before a fill if it runs short. */
@@ -409,6 +449,8 @@ export class Engine {
       sourceGas,
       qieBlock,
       baseBlock,
+      /** Every source chain served: its escrow, the operator's gas for locks and redemptions, and its head. */
+      sources,
       market: { ethUsd: market.ethUsd, qieUsd: market.qieUsd, at: market.at, degraded: market.degraded },
     };
   }
@@ -417,7 +459,7 @@ export class Engine {
   async economics(): Promise<EconomicsSummary> {
     await this.repairGasPrices();
     const { at: _at, degraded: _degraded, ...prices } = await this.o.market.read();
-    return summarize(this.o.store.all(), this.o.config.network, prices);
+    return summarize(this.o.store.all(), this.o.config.network, prices, this.o.config.direction ?? "arrive");
   }
 
   private async availableInventory(): Promise<bigint> {
@@ -430,14 +472,27 @@ export class Engine {
     });
   }
 
-  private async sourceStatus(id: Hex): Promise<number> {
-    const lock = await this.o.clients.source.public.readContract({
-      address: this.o.config.source.escrow,
+  private async sourceStatus(record: IntentRecord): Promise<number> {
+    const source = this.src(record.intent.route.srcChainId);
+    const lock = await source.clients.public.readContract({
+      address: source.config.escrow,
       abi: sourceEscrowAbi,
       functionName: "locks",
-      args: [id],
+      args: [record.id],
     });
     return lock[0];
+  }
+
+  private sourceClients(): Map<number, SourceClients> {
+    return this.o.clients.sources ?? new Map([[this.o.config.source.chainId, this.o.clients.source]]);
+  }
+
+  /** The source chain an intent locks on: its configuration and clients. An unknown chain is refused. */
+  private src(chainId: bigint | number): { config: SourceConfig; clients: SourceClients } {
+    const config = sourceOf(this.o.config, chainId);
+    const clients = this.sourceClients().get(Number(chainId));
+    if (!config || !clients) throw new Rejected(`unsupported source chain ${chainId}`);
+    return { config, clients };
   }
 
   private async fillStatus(id: Hex): Promise<number> {
@@ -456,19 +511,22 @@ export class Engine {
    */
   private async confirm(id: Hex, purpose: Spend["purpose"], hash: Hex, value = 0n, confirmations = 1): Promise<void> {
     const chain = purpose === "fill" || purpose === "fillRefund" || purpose === "claimResubmission" ? "destination" : "source";
-    const client = chain === "source" ? this.o.clients.source.public : this.o.clients.destination.public;
+    const chainId = chain === "source" ? Number(this.o.store.get(id)?.intent.route.srcChainId ?? this.o.config.source.chainId) : undefined;
+    const client = chainId !== undefined ? this.src(chainId).clients.public : this.o.clients.destination.public;
     const receipt = await client.waitForTransactionReceipt({ hash, confirmations });
-    const gasPrice = receipt.effectiveGasPrice ?? (await this.paidGasPrice(chain, hash));
+    const gasPrice = receipt.effectiveGasPrice ?? (await this.paidGasPrice(chain, hash, chainId));
     const record = this.o.store.get(id);
     if (record) {
       const spend: Spend = {
         purpose,
         chain,
+        ...(chainId !== undefined ? { chainId } : {}),
         tx: hash,
         ok: receipt.status === "success",
         gasUsed: receipt.gasUsed,
         gasPrice,
-        l1Fee: (receipt as { l1Fee?: bigint | null }).l1Fee ?? 0n,
+        // A chain defined without viem's OP-stack formatter reports l1Fee as hex.
+        l1Fee: BigInt((receipt as { l1Fee?: bigint | string | null }).l1Fee ?? 0n),
         value,
         at: this.now(),
       };
@@ -478,8 +536,8 @@ export class Engine {
   }
 
   /** QIE's receipts for legacy transactions omit effectiveGasPrice; the transaction's own gas price is what was paid. */
-  private async paidGasPrice(chain: Spend["chain"], hash: Hex): Promise<bigint> {
-    const client = chain === "source" ? this.o.clients.source.public : this.o.clients.destination.public;
+  private async paidGasPrice(chain: Spend["chain"], hash: Hex, chainId?: number): Promise<bigint> {
+    const client = chain === "source" ? this.src(chainId ?? this.o.config.source.chainId).clients.public : this.o.clients.destination.public;
     return (await client.getTransaction({ hash })).gasPrice ?? 0n;
   }
 
@@ -487,10 +545,15 @@ export class Engine {
   private async repairGasPrices(): Promise<void> {
     for (const record of this.o.store.all()) {
       const missing = (record.spend ?? []).filter((s) => s.gasPrice == null);
-      if (missing.length === 0) continue;
-      const paid = new Map(await Promise.all(missing.map(async (s) => [s.tx, await this.paidGasPrice(s.chain, s.tx)] as const)));
+      const unformatted = (record.spend ?? []).some((s) => typeof s.l1Fee !== "bigint");
+      if (missing.length === 0 && !unformatted) continue;
+      const paid = new Map(await Promise.all(missing.map(async (s) => [s.tx, await this.paidGasPrice(s.chain, s.tx, s.chainId)] as const)));
       const current = this.o.store.get(record.id)!;
-      const spend = (current.spend ?? []).map((s) => (s.gasPrice == null && paid.has(s.tx) ? { ...s, gasPrice: paid.get(s.tx)! } : s));
+      const spend = (current.spend ?? []).map((s) => ({
+        ...s,
+        ...(s.gasPrice == null && paid.has(s.tx) ? { gasPrice: paid.get(s.tx)! } : {}),
+        l1Fee: BigInt(s.l1Fee ?? 0n),
+      }));
       this.o.store.update(record.id, { spend }, current.updatedAt);
       this.o.log("filler.gasPricesRepaired", { id: record.id, count: paid.size });
     }
@@ -511,18 +574,20 @@ export class Engine {
   }
 
 
-  private domain: UsdcDomain | null = null;
+  private domains = new Map<number, UsdcDomain>();
 
   /** The source USDC's EIP-712 domain, with the name read from the token ("USDC" on Base Sepolia, "USD Coin" on Base). */
-  private async usdcDomain(): Promise<UsdcDomain> {
-    if (this.domain) return this.domain;
-    const { clients, config } = this.o;
-    const name = await clients.source.public.readContract({
-      address: config.source.usdc,
+  private async usdcDomain(chainId: bigint | number): Promise<UsdcDomain> {
+    const cached = this.domains.get(Number(chainId));
+    if (cached) return cached;
+    const source = this.src(chainId);
+    const name = await source.clients.public.readContract({
+      address: source.config.usdc,
       abi: [{ type: "function", name: "name", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] }] as const,
       functionName: "name",
     });
-    this.domain = { name, version: "2", chainId: config.source.chainId, verifyingContract: config.source.usdc };
-    return this.domain;
+    const domain = { name, version: "2", chainId: source.config.chainId, verifyingContract: source.config.usdc };
+    this.domains.set(Number(chainId), domain);
+    return domain;
   }
 }

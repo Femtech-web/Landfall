@@ -1,0 +1,8 @@
+{
+  "chainId": 1990,
+  "maxAmount": 2000000,
+  "maxOpen": 50000000,
+  "network": "mainnet",
+  "sourceEscrow": "0x13cE00418DEF056B4f9564E6Dc6Bb2fB34476483",
+  "usdc": "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5"
+}

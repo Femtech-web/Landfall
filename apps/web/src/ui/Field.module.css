@@ -24,7 +24,7 @@
 }
 
 .control:focus-within {
-  border-color: var(--ink);
+  border-color: rgba(185, 242, 106, 0.6);
   box-shadow: var(--focus);
 }
 
@@ -37,6 +37,11 @@
   outline: none;
   background: transparent;
   font-size: var(--text-md);
+}
+
+.control input:focus-visible {
+  box-shadow: none;
+  border-radius: 0;
 }
 
 .control input::placeholder {

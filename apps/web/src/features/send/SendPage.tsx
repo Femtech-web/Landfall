@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { type Address, isAddress, parseUnits } from "viem";
 
 import { WalletButton } from "../../app/WalletButton";
-import { FAUCETS, type NetworkProfile } from "../../config/networks";
+import { DEPARTS, FAUCETS, type NetworkProfile, type SourceProfile, withSource } from "../../config/networks";
 import { clientFor } from "../../lib/landfall";
 import { duration, native, short, usdc } from "../../lib/format";
 import { useNetwork } from "../../lib/network";
@@ -20,6 +20,9 @@ import { Segmented } from "../../ui/Segmented";
 import { friendlyError } from "./errors";
 import { normalizeName, useQieName, useRelayer, useUsdcBalance } from "./hooks";
 import { RouteChart } from "./RouteChart";
+import { stagesFor } from "./stages";
+import { ChainPicker } from "./ChainPicker";
+import { DepartFlow } from "./DepartFlow";
 import styles from "./SendPage.module.css";
 
 export type Kind = "arrive" | "pay" | "action";
@@ -35,6 +38,8 @@ export interface Draft {
   fallback: string;
   /** Deliver QIE for gas, paid for in the fee; null means the default for the kind (on for Arrive only). */
   gasDrop: boolean | null;
+  /** The source chain the USDC leaves from (a SOURCE_CHAINS key). */
+  source: string;
 }
 
 export const wantsGas = (draft: Draft) => draft.gasDrop ?? draft.kind === "arrive";
@@ -56,6 +61,7 @@ export function draftFromParams(params: URLSearchParams, network: NetworkProfile
     acceptFallback: params.get("fallback") !== "refund",
     fallback: "",
     gasDrop: params.has("gas") ? params.get("gas") !== "no" : null,
+    source: network.sources.find((s) => s.live && s.key === params.get("source"))?.key ?? network.source.key,
   };
 }
 
@@ -67,11 +73,12 @@ export function actionOf(draft: Draft, network: NetworkProfile, account: Address
 }
 
 /** The send flow shared by the full app and the embedded widget. */
-export function SendFlow({ network, initial, onSubmitted, compact, lockKind }: { network: NetworkProfile; initial: Draft; onSubmitted(session: Session): void; compact?: boolean; lockKind?: boolean }) {
+export function SendFlow({ network: base, initial, onSubmitted, compact, lockKind }: { network: NetworkProfile; initial: Draft; onSubmitted(session: Session): void; compact?: boolean; lockKind?: boolean }) {
+  const [draft, setDraft] = useState<Draft>(initial);
+  const network = withSource(base, draft.source as SourceProfile["key"]);
   const wallet = useWallet();
   const relayer = useRelayer(network);
   const balance = useUsdcBalance(network, wallet.account);
-  const [draft, setDraft] = useState<Draft>(initial);
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState<null | "quote" | "chain" | "sign" | "submit">(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +88,7 @@ export function SendFlow({ network, initial, onSubmitted, compact, lockKind }: {
     setError(null);
   };
 
-  useEffect(() => setSession(null), [network.key, wallet.account]);
+  useEffect(() => setSession(null), [network.key, network.source.chainId, wallet.account]);
 
   const amount = useMemo(() => {
     try {
@@ -178,6 +185,11 @@ export function SendFlow({ network, initial, onSubmitted, compact, lockKind }: {
                   { value: "action", label: "Actions", detail: "in a QIE app", disabled: network.adapters.length === 0 },
                 ]}
               />
+            )}
+
+            <ChainPicker sources={network.sources} value={draft.source} onChange={(source) => update({ source })} />
+            {(network.source.key === "ethereum" || network.source.key === "sepolia") && (
+              <p className={styles.chainNote}>Ethereum's gas makes each payment cost about $0.07 today (7% of 1 USDC on mainnet), so it suits larger amounts. The review shows the exact fee.</p>
             )}
 
             <div>
@@ -277,7 +289,7 @@ export function SendFlow({ network, initial, onSubmitted, compact, lockKind }: {
               <label className={styles.check}>
                 <input type="checkbox" checked={draft.acceptFallback} onChange={(e) => update({ acceptFallback: e.target.checked })} />
                 <span>
-                  <strong>If it cannot execute, deliver to me.</strong> Otherwise your browser will not reveal, and the USDC refunds on Base after expiry.
+                  <strong>If it cannot execute, deliver to me.</strong> Otherwise your browser will not reveal, and the USDC refunds on {network.source.name} after expiry.
                 </span>
               </label>
             )}
@@ -372,7 +384,7 @@ function Review({ session, network, draft }: { session: Session; network: Networ
         <Row label="You sign for">{usdc(i.source.amountIn)} USDC on {network.source.name}</Row>
         <Row label={draft.kind === "arrive" ? "Arrives at" : draft.kind === "pay" ? "Pays" : "Application"}>{target}</Row>
         <Row label="Fee">
-          <FeeBreakdown session={session} />
+          <FeeBreakdown session={session} network={network} />
         </Row>
         <Row label="If it cannot execute">{draft.kind === "arrive" ? "not applicable" : session.acceptFallback ? "deliver to me" : "refund on Base"}</Row>
         <Row label="Claim window">{duration(Number(i.timing.dstExpiry - i.timing.fillDeadline))} after the fill deadline</Row>
@@ -388,27 +400,27 @@ function Review({ session, network, draft }: { session: Session; network: Networ
   );
 }
 
-const COST_LABELS: [keyof NonNullable<Session["costs"]>, string][] = [
-  ["sourceGas", "Base gas: lock and repayment"],
-  ["destinationGas", "QIE gas: delivery"],
-  ["claimGas", "QIE gas: your one-time claim"],
-  ["gasDrop", "QIE delivered for gas"],
-  ["rebalancing", "Moving liquidity back to QIE"],
+const costLabels = (network: NetworkProfile): [keyof NonNullable<Session["costs"]>, string][] => [
+  ["sourceGas", network.direction === "depart" ? `${network.source.name} gas: repayment` : `${network.source.name} gas: lock and repayment`],
+  ["destinationGas", `${network.qie.name} gas: delivery`],
+  ["claimGas", `${network.qie.name} gas: your one-time claim`],
+  ["gasDrop", `${network.qie.native} delivered for gas`],
+  ["rebalancing", `Moving liquidity back to ${network.qie.name}`],
   ["margin", "Filler margin"],
 ];
 
 /** The fee, itemized as the filler quoted it: every part is a cost someone pays, none is a subsidy. */
-export function FeeBreakdown({ session }: { session: Session }) {
+export function FeeBreakdown({ session, network }: { session: Session; network: NetworkProfile }) {
   const fee = session.intent.source.amountIn - session.intent.destination.amountOut;
-  if (!session.costs) return <>{usdc(fee, 4)} USDC</>;
+  if (!session.costs) return <>{usdc(fee, 4)} {network.source.symbol}</>;
   const costs = session.costs;
   return (
     <details className={styles.fee}>
       <summary>
-        {usdc(fee, 4)} USDC <span>({((Number(fee) / Number(session.intent.source.amountIn)) * 100).toFixed(2)}%)</span>
+        {usdc(fee, 4)} {network.source.symbol} <span>({((Number(fee) / Number(session.intent.source.amountIn)) * 100).toFixed(2)}%)</span>
       </summary>
       <dl>
-        {COST_LABELS.filter(([key]) => costs[key] > 0n).map(([key, label]) => (
+        {costLabels(network).filter(([key]) => costs[key] > 0n).map(([key, label]) => (
           <div key={key}>
             <dt>{label}</dt>
             <dd>{usdc(costs[key], 4)}</dd>
@@ -429,18 +441,46 @@ export function SendPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const initial = useMemo(() => draftFromParams(params, network), [params, network]);
-  const relayer = useRelayer(network);
+  const depart = DEPARTS[network.key];
+  const [direction, setDirection] = useState<"arrive" | "depart">(params.get("direction") === "depart" ? "depart" : "arrive");
+  const leaving = direction === "depart" && depart !== undefined;
+  const served = leaving ? depart : network;
+  const relayer = useRelayer(served);
 
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.layout}>
         <div>
-          <p className="eyebrow">Send to QIE</p>
+          <div className={styles.heading}>
+            <p className="eyebrow">{leaving ? `Leave ${depart.source.name}` : "Send to QIE"}</p>
+            {depart && (
+              <Segmented<"arrive" | "depart">
+                size="sm"
+                label="Direction"
+                value={leaving ? "depart" : "arrive"}
+                onChange={setDirection}
+                options={[
+                  { value: "arrive", label: "To QIE" },
+                  { value: "depart", label: "From QIE" },
+                ]}
+              />
+            )}
+          </div>
           <h1 className={styles.title}>
-            From USDC on {network.source.name} to <em>done</em> on QIE.
+            {leaving ? (
+              <>
+                Your {depart.source.symbol}, <em>out</em> to {depart.qie.name}.
+              </>
+            ) : (
+              <>
+                Your USDC, <em>done</em> on QIE.
+              </>
+            )}
           </h1>
           <Panel className={styles.card}>
-            {network.deployed ? (
+            {leaving ? (
+              <DepartFlow key={depart.key} network={depart} onSubmitted={(s) => navigate(`/app/${s.id}`)} />
+            ) : network.deployed ? (
               <SendFlow key={network.key} network={network} initial={initial} onSubmitted={(s) => navigate(`/app/${s.id}`)} />
             ) : (
               <Callout tone="info" title={`${network.label} is not deployed yet`}>
@@ -451,7 +491,20 @@ export function SendPage() {
         </div>
         <aside className={styles.aside}>
           <Panel tone="sunken">
-            <RouteChart reached={new Set()} active="signed" compact />
+            <RouteChart reached={new Set()} active="signed" compact from={served.source.name} to={served.qie.name} stages={stagesFor(served)} />
+            {leaving ? (
+              <ol className={styles.steps}>
+                <li>
+                  <strong>You approve and lock</strong> on {depart.source.name}: two transactions, for exactly this amount.
+                </li>
+                <li>
+                  <strong>A filler delivers USDC on {depart.qie.name}</strong>, with ETH for gas if you want it.
+                </li>
+                <li>
+                  <strong>Your browser claims</strong> once every endpoint agrees. If nothing arrives, the {depart.source.symbol} refunds on {depart.source.name}.
+                </li>
+              </ol>
+            ) : (
             <ol className={styles.steps}>
               <li>
                 <strong>You sign once</strong> on {network.source.name}. A USDC authorization, not an approval.
@@ -466,10 +519,11 @@ export function SendPage() {
                 <strong>Your browser claims</strong> once every endpoint agrees. If nothing arrives, the USDC refunds.
               </li>
             </ol>
+            )}
           </Panel>
           <div className={styles.status}>
             <span className={`${styles.dot} ${relayer?.online ? styles.dotOn : relayer ? styles.dotOff : ""}`} />
-            {relayer === null ? "Checking relayer…" : relayer.online ? `Relayer online · ${usdc(relayer.inventory ?? 0n, 0)} ${network.qie.token.symbol} ready to fill` : "Relayer offline"}
+            {relayer === null ? "Checking relayer…" : relayer.online ? `Relayer online · ${usdc(relayer.inventory ?? 0n, 0)} ${served.qie.token.symbol} ready to fill on ${served.qie.name}` : "Relayer offline"}
           </div>
         </aside>
       </div>

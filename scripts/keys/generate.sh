@@ -6,6 +6,7 @@
 #   filler    holds QUSDC inventory and QIE gas; fills intents; runs the official-bridge baseline and replenishment
 #   operator  relayer + keeper: submits Base locks, redeems for the filler, refunds and resubmits revealed secrets
 #   tester    a depositor wallet for the first live loop and judge mode
+#   depart-operator  the reverse route's relayer + keeper (QIE → Base), so the two fillers never share a nonce
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -13,7 +14,7 @@ DIR="$ROOT/.secrets"
 mkdir -p "$DIR"
 chmod 700 "$DIR"
 
-for role in deployer filler operator tester; do
+for role in deployer filler operator tester depart-operator; do
   file="$DIR/$role.json"
   if [ ! -f "$file" ]; then
     cast wallet new --json | python3 -c '
@@ -23,5 +24,5 @@ json.dump({"role": sys.argv[1], "address": w["address"], "privateKey": w["privat
 ' "$role" "$file"
     chmod 600 "$file"
   fi
-  printf "%-9s %s\n" "$role" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["address"])' "$file")"
+  printf "%-16s %s\n" "$role" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["address"])' "$file")"
 done

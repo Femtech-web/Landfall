@@ -1,39 +1,50 @@
 /*
- * Landfall design tokens. The palette is a nautical chart: paper, ink, a signal-flag vermilion for action, sea teal
- * for arrival, brass for anything still under way.
+ * Landfall design tokens: land meets sea. A cool blue-black night, glass surfaces, and a lime → mint → teal gradient
+ * that is Landfall's own (QIE keeps its pink, and appears in it wherever QIE itself is shown). Teal marks arrival,
+ * amber anything still under way. The names are semantic (paper is the page, ink is text, signal is action).
  */
 :root {
-  --paper: #f4efe4;
-  --paper-sunken: #ebe4d5;
-  --surface: #fbf8f2;
-  --surface-raised: #fffdf9;
-  --ink: #0c1a2b;
-  --ink-2: #33414f;
-  --ink-3: #66717d;
-  --ink-4: #949ba2;
-  --rule: #ddd4c1;
-  --rule-strong: #c2b69d;
+  color-scheme: dark;
 
-  --signal: #e0452a;
-  --signal-strong: #bf3519;
-  --signal-tint: #fbe2d9;
-  --sea: #0e5c61;
-  --sea-bright: #13807f;
-  --sea-tint: #d9eae6;
-  --brass: #9c6f14;
-  --brass-tint: #f4e6c4;
-  --danger: #b0261b;
-  --danger-tint: #f8dcd7;
+  --paper: #06080d;
+  --paper-sunken: #0b0f16;
+  --surface: #0e131c;
+  --surface-raised: #141a25;
+  --surface-glass: rgba(16, 21, 30, 0.66);
+  --ink: #eef3f8;
+  --ink-2: #c3ccd8;
+  --ink-3: #8a95a6;
+  --ink-4: #5f6a7b;
+  --rule: rgba(255, 255, 255, 0.08);
+  --rule-strong: rgba(255, 255, 255, 0.16);
 
-  --night: #0a1520;
-  --night-2: #13212f;
-  --night-rule: #253545;
-  --night-ink: #e9e3d6;
-  --night-ink-2: #9fa9b2;
+  --signal: #b9f26a;
+  --signal-strong: #d4fb94;
+  --signal-tint: rgba(185, 242, 106, 0.12);
+  --violet: #8ff0b2;
+  --periwinkle: #3d7cff;
+  --sea: #4fe3d2;
+  --sea-bright: #8ff3e6;
+  --sea-tint: rgba(79, 227, 210, 0.12);
+  --brass: #f5b942;
+  --brass-tint: rgba(245, 185, 66, 0.12);
+  --danger: #ff6b6e;
+  --danger-tint: rgba(255, 107, 110, 0.13);
 
-  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, sans-serif;
-  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --gradient-brand: linear-gradient(100deg, #d6fb8f 0%, #8ff0b2 46%, #55e0d4 100%);
+  --gradient-text: linear-gradient(100deg, #e2fca8 0%, #9ef4c2 48%, #74e7dc 100%);
+  --gradient-border: linear-gradient(140deg, rgba(185, 242, 106, 0.5), rgba(79, 227, 210, 0.2) 45%, rgba(61, 124, 255, 0.42));
+
+  /* The deepest panels on the page: code, the live chart, the final call to action. */
+  --night: #04060a;
+  --night-2: #0a0e15;
+  --night-rule: rgba(255, 255, 255, 0.08);
+  --night-ink: #e8eef6;
+  --night-ink-2: #8a95a6;
+
+  --font-display: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
@@ -41,9 +52,10 @@
   --text-md: 1.0625rem;
   --text-lg: 1.25rem;
   --text-xl: 1.625rem;
-  --text-2xl: 2.125rem;
-  --text-3xl: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
-  --text-hero: clamp(2.7rem, 1.3rem + 5vw, 5.4rem);
+  --text-2xl: 2.25rem;
+  --text-3xl: clamp(2.25rem, 1.5rem + 2.8vw, 3.75rem);
+  --text-hero: clamp(2.6rem, 1.3rem + 4.1vw, 4.85rem);
+  --text-section: clamp(1.95rem, 1.3rem + 2vw, 3rem);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -53,21 +65,23 @@
   --space-6: 32px;
   --space-7: 48px;
   --space-8: 64px;
-  --space-9: 96px;
+  --space-9: 112px;
 
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
   --radius-pill: 999px;
 
-  --shadow-sheet: 0 1px 0 rgba(12, 26, 43, 0.04), 0 1px 2px rgba(12, 26, 43, 0.06), 0 8px 24px -12px rgba(12, 26, 43, 0.18);
-  --shadow-lift: 0 1px 0 rgba(12, 26, 43, 0.05), 0 12px 32px -14px rgba(12, 26, 43, 0.32);
-  --focus: 0 0 0 3px rgba(224, 69, 42, 0.28);
+  --shadow-sheet: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 50px -28px rgba(0, 0, 0, 0.9);
+  --shadow-lift: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 80px -30px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-glow: 0 0 0 1px rgba(185, 242, 106, 0.25), 0 20px 60px -20px rgba(185, 242, 106, 0.35);
+  --focus: 0 0 0 3px rgba(185, 242, 106, 0.32);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  --content: 1180px;
+  --content: 1200px;
   --gutter: clamp(16px, 4vw, 40px);
-  --header-h: 64px;
+  --header-h: 68px;
 }

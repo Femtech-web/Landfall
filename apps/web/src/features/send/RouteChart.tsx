@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useMemo } from "react";
 
 import styles from "./RouteChart.module.css";
-import { STAGES, type StageKey } from "./stages";
+import { STAGES, type Stage, type StageKey } from "./stages";
 
 const PATH = { from: [64, 168], c1: [210, 30], c2: [420, 230], to: [576, 72] } as const;
 const D = `M${PATH.from} C${PATH.c1} ${PATH.c2} ${PATH.to}`;
@@ -36,15 +36,15 @@ function atArcLength(fractions: number[]): [number, number][] {
   return fractions.map((f) => points[Math.max(0, lengths.findIndex((l) => l >= f * total))]!);
 }
 
-export function RouteChart({ reached, active, tone = "underway", compact }: { reached: Set<StageKey>; active: StageKey | null; tone?: "underway" | "landed" | "unwinding"; compact?: boolean }) {
+export function RouteChart({ reached, active, tone = "underway", compact, from = "Base", to = "QIE", stages = STAGES }: { reached: Set<StageKey>; active: StageKey | null; tone?: "underway" | "landed" | "unwinding"; compact?: boolean; from?: string; to?: string; stages?: Stage[] }) {
   const reduce = useReducedMotion();
-  const points = useMemo(() => atArcLength(STAGES.map((s) => POSITIONS[s.key])), []);
-  const furthest = STAGES.reduce((acc, s, i) => (reached.has(s.key) ? i : acc), -1);
-  const progress = furthest < 0 ? 0 : POSITIONS[STAGES[furthest]!.key];
+  const points = useMemo(() => atArcLength(stages.map((s) => POSITIONS[s.key])), []);
+  const furthest = stages.reduce((acc, s, i) => (reached.has(s.key) ? i : acc), -1);
+  const progress = furthest < 0 ? 0 : POSITIONS[stages[furthest]!.key];
   const head = points[Math.max(0, furthest)]!;
 
   return (
-    <svg className={`${styles.chart} ${styles[tone]} ${compact ? styles.compact : ""}`} viewBox="0 0 640 240" role="img" aria-label={`Route from Base to QIE, ${furthest + 1} of ${STAGES.length} stages reached`}>
+    <svg className={`${styles.chart} ${styles[tone]} ${compact ? styles.compact : ""}`} viewBox="0 0 640 240" role="img" aria-label={`Route from ${from} to ${to}, ${furthest + 1} of ${stages.length} stages reached`}>
       <defs>
         <pattern id="soundings" width="22" height="22" patternUnits="userSpaceOnUse">
           <circle cx="2" cy="2" r="0.9" className={styles.sounding} />
@@ -57,8 +57,8 @@ export function RouteChart({ reached, active, tone = "underway", compact }: { re
         <path d="M640 20c-24 10-40 30-30 52s-6 44 4 64 26 46 26 70" />
         <path d="M640 4c-36 12-56 38-46 66s-10 52 2 74 30 50 44 78" />
       </g>
-      <text x="22" y="226" className={styles.port}>BASE</text>
-      <text x="618" y="226" textAnchor="end" className={styles.port}>QIE</text>
+      <text x="22" y="226" className={styles.port}>{from.toUpperCase()}</text>
+      <text x="618" y="226" textAnchor="end" className={styles.port}>{to.toUpperCase()}</text>
 
       <path d={D} className={styles.track} />
       <motion.path
@@ -70,7 +70,7 @@ export function RouteChart({ reached, active, tone = "underway", compact }: { re
         transition={{ duration: reduce ? 0 : 1.1, ease: [0.65, 0, 0.35, 1] }}
       />
 
-      {STAGES.map((stage, i) => {
+      {stages.map((stage, i) => {
         const [x, y] = points[i]!;
         const done = reached.has(stage.key);
         const current = active === stage.key;

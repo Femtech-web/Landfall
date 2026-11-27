@@ -57,7 +57,7 @@ export function WalletButton({ size = "sm" }: { size?: "sm" | "md" | "lg" }) {
           )}
           {error && <Callout tone="danger">{error}</Callout>}
         </div>
-        <p className={styles.note}>You will sign one USDC authorization per intent. Landfall never asks for approvals or ETH.</p>
+        <p className={styles.note}>Arriving on QIE takes one USDC signature, with no approval and no ETH. Leaving QIE takes an approval for the exact amount and a lock.</p>
       </Dialog>
     </>
   );

@@ -2,7 +2,7 @@ import { ActionKind, INTENT_VERSION, type Intent } from "@landfall/protocol";
 import type { Quote, QuoteRequest } from "@landfall/sdk";
 import { type Address, type Hex, isAddressEqual, keccak256, zeroAddress } from "viem";
 
-import type { NetworkConfig } from "./config.js";
+import { type NetworkConfig, sourceOf } from "./config.js";
 import type { Market } from "./market.js";
 import type { Priced } from "./pricing.js";
 
@@ -21,11 +21,12 @@ export function quote(
   market: Market,
 ): Quote {
   const p = config.policy;
-  if (request.srcChainId !== config.source.chainId) throw new Rejected("unsupported source chain");
+  if (!sourceOf(config, request.srcChainId)) throw new Rejected("unsupported source chain");
   if (request.amountIn < p.minAmount || request.amountIn > p.maxAmount) {
     throw new Rejected(`amount must be between ${p.minAmount} and ${p.maxAmount} (6 decimals)`);
   }
   const action = request.action;
+  if (config.direction === "depart" && action.kind !== "arrive") throw new Rejected("only Arrive leaves QIE");
   if (action.kind === "arrive" && isAddressEqual(action.recipient, zeroAddress)) throw new Rejected("recipient required");
   if (action.kind === "pay" && action.name.trim().length === 0) throw new Rejected("QIE ID required");
   if (action.kind === "action") {
@@ -69,16 +70,16 @@ export function validateIntent(
   const same = (a: Address, b: Address) => isAddressEqual(a, b);
 
   if (intent.version !== INTENT_VERSION) throw new Rejected("unsupported intent version");
-  if (route.srcChainId !== BigInt(config.source.chainId) || !same(route.srcEscrow, config.source.escrow)) {
-    throw new Rejected("intent is for a different source escrow");
-  }
+  if (config.direction === "depart" && action.kind !== ActionKind.Arrive) throw new Rejected("only Arrive leaves QIE");
+  const sourceChain = sourceOf(config, route.srcChainId);
+  if (!sourceChain || !same(route.srcEscrow, sourceChain.escrow)) throw new Rejected("intent is for a different source escrow");
   if (route.dstChainId !== BigInt(config.destination.chainId) || !same(route.dstExecutor, config.destination.executor)) {
     throw new Rejected("intent is for a different executor");
   }
   if (!same(route.filler, accounts.filler) || !same(route.fillerPayout, accounts.fillerPayout)) {
     throw new Rejected("intent names a different filler");
   }
-  if (!same(source.token, config.source.usdc) || !same(destination.token, config.destination.qusdc)) {
+  if (!same(source.token, sourceChain.usdc) || !same(destination.token, config.destination.qusdc)) {
     throw new Rejected("unsupported tokens");
   }
   if (source.amountIn < p.minAmount || source.amountIn > p.maxAmount) throw new Rejected("amount out of range");

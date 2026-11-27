@@ -1,0 +1,1 @@
+{"operation":"send-ethereum-native","startedAt":"2026-11-27T20:04:21.014Z","elapsedSeconds":6,"from":"filler","to":"operator","amount":"0.0002","token":"ETH","steps":[{"at":"2026-11-27T20:04:27.138Z","chain":"ethereum","step":"ETH filler → operator","tx":"0x5329f12b033985b15115c9e8ec60d15887de1a2606be49861d913cf84d1ceba2","feeNative":"0.000002638066662 ETH","note":"0.0002 ETH"}]}

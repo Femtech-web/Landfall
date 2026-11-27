@@ -19,6 +19,8 @@ export type IntentStatus = "received" | "locked" | "filled" | "settled" | "redee
 export interface Spend {
   purpose: "lock" | "fill" | "redeem" | "fillRefund" | "lockRefund" | "claimResubmission";
   chain: "source" | "destination";
+  /** The source chain's id, for a source transaction (absent in records from before multiple sources: Base). */
+  chainId?: number;
   tx: Hex;
   /** False for a transaction that was mined but reverted: its gas is still spent. */
   ok: boolean;

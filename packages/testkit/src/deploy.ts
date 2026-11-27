@@ -114,4 +114,36 @@ export async function deployLandfall(base: LocalChain, qie: LocalChain): Promise
   return { usdc, escrow, qusdc, freeIds, paidIds, sinkAdapter, revertingAdapter, executor, sink };
 }
 
+/** A further source chain: its own USDC and escrow (Stage 1 parameters), with the depositor funded. */
+export async function deploySource(chain: LocalChain): Promise<{ usdc: Address; escrow: Address }> {
+  const usdc = await deploy(chain, "MockUSDC.sol", "MockUSDC");
+  const escrow = await deploy(chain, "SourceEscrow.sol", "SourceEscrow", [usdc, 100_000_000n, 1_000_000_000n, 600n, 10_800n, 172_800n]);
+  const deployer = wallet(chain, ACCOUNTS.deployer);
+  const hash = await deployer.writeContract({ address: usdc, abi: mockUsdcAbi, functionName: "mint", args: [ACCOUNTS.depositor.address, 1_000_000_000n], account: deployer.account, chain: deployer.chain });
+  await createPublicClient({ transport: http(chain.url) }).waitForTransactionReceipt({ hash });
+  return { usdc, escrow };
+}
+
+/**
+ * The reverse route on two local chains: a DepartEscrow over QUSDC on QIE, and a DestinationExecutor over USDC (with
+ * no names and no adapters) on Base. The depositor holds QUSDC on QIE; the filler holds USDC on Base and has approved
+ * the executor.
+ */
+export async function deployDepart(qie: LocalChain, base: LocalChain): Promise<{ qusdc: Address; escrow: Address; usdc: Address; executor: Address }> {
+  const qusdc = await deploy(qie, "MockQUSDC.sol", "MockQUSDC");
+  const escrow = await deploy(qie, "DepartEscrow.sol", "DepartEscrow", [qusdc, 100_000_000n, 1_000_000_000n, 600n, 10_800n, 172_800n]);
+  const usdc = await deploy(base, "MockUSDC.sol", "MockUSDC");
+  const none = await deploy(base, "NoNames.sol", "NoNames");
+  const executor = await deploy(base, "DestinationExecutor.sol", "DestinationExecutor", [usdc, none, none, 600n, 10_800n, []]);
+  const send = async (chain: LocalChain, from: PrivateKeyAccount, address: Address, abi: Abi, functionName: string, args: unknown[]) => {
+    const client = wallet(chain, from);
+    const hash = await client.writeContract({ address, abi, functionName, args, account: client.account, chain: client.chain });
+    await createPublicClient({ transport: http(chain.url) }).waitForTransactionReceipt({ hash });
+  };
+  await send(qie, ACCOUNTS.deployer, qusdc, mockQusdcAbi, "mint", [ACCOUNTS.depositor.address, 1_000_000_000n]);
+  await send(base, ACCOUNTS.deployer, usdc, mockUsdcAbi, "mint", [ACCOUNTS.filler.address, 10_000_000_000n]);
+  await send(base, ACCOUNTS.filler, usdc, mockUsdcAbi, "approve", [executor, maxUint256]);
+  return { qusdc, escrow, usdc, executor };
+}
+
 export { destinationExecutorAbi, sourceEscrowAbi };

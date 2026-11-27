@@ -125,7 +125,7 @@ export async function ensureChain(network: NetworkProfile): Promise<void> {
         {
           chainId,
           chainName: network.source.name,
-          nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+          nativeCurrency: { name: network.source.native === "ETH" ? "Ether" : network.source.native, symbol: network.source.native, decimals: 18 },
           rpcUrls: network.source.rpcUrls,
           blockExplorerUrls: [network.source.explorer],
         },
@@ -141,7 +141,7 @@ export async function signTypedData(typedData: TypedDataDefinition): Promise<Hex
   return wallet.signTypedData({ ...typedData, account } as Parameters<typeof wallet.signTypedData>[0]);
 }
 
-export async function sendTransaction(network: NetworkProfile, tx: { to: Address; data: Hex }): Promise<Hex> {
+export async function sendTransaction(network: NetworkProfile, tx: { to: Address; data: Hex; gas?: bigint }): Promise<Hex> {
   await ensureChain(network);
   const account = requireAccount();
   const wallet = createWalletClient({ account, transport: custom(requireProvider()) });

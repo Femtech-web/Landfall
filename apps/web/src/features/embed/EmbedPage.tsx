@@ -51,7 +51,7 @@ function EmbedTracker({ id }: { id: Hex }) {
   const copy = phase === "landed" ? outcomeCopy(session, network) : null;
   return (
     <div className={styles.tracker}>
-      <RouteChart reached={done} active={active} tone={phase === "landed" ? "landed" : phase === "unwinding" || phase === "refunded" ? "unwinding" : "underway"} />
+      <RouteChart reached={done} active={active} tone={phase === "landed" ? "landed" : phase === "unwinding" || phase === "refunded" ? "unwinding" : "underway"} from={network.source.name} to={network.qie.name} />
       {copy ? (
         <Callout tone={copy.tone} title={copy.title}>
           {copy.body}

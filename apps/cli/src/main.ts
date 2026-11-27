@@ -4,24 +4,24 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-import { sourceEscrowAbi } from "@landfall/protocol";
+import { type SourceChainKey, sourceEscrowAbi } from "@landfall/protocol";
 import { ChainReader, importRecovery } from "@landfall/sdk";
 import { FileStore } from "@landfall/sdk/node";
-import { type Hex, createWalletClient, encodeFunctionData, isAddress, parseUnits } from "viem";
+import { type Hex, createWalletClient, defineChain, encodeFunctionData, isAddress, parseUnits } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { base, baseSepolia } from "viem/chains";
 
 import { runCampaign } from "./campaign.js";
-import { type ChainName, type Role, acquireQieViaBsc, balances, officialRoute, send, vaultMint } from "./ops.js";
-import { type NetworkName, ROOT, loadNetwork, sourceTransport } from "./networks.js";
+import { type ChainName, type Role, acquireQieViaBsc, balances, cctpToEthereum, officialRoute, send, vaultMint } from "./ops.js";
+import { type NetworkName, ROOT, loadDepartNetwork, loadNetwork, sourceTransport } from "./networks.js";
 import { clientFor, finish, sendIntent } from "./run.js";
 
 const HELP = `landfall: Landfall from the command line
 
-  landfall send     --network testnet|mainnet --kind arrive|pay|action --amount <usdc>
+  landfall send     --network testnet|mainnet [--source base|ethereum|arbitrum|optimism] --kind arrive|pay|action --amount <usdc>
                     [--to <qie address>] [--name <name.qie>] [--adapter <name>] [--invoice <ref>] [--plan-id <imole plan>]
                     [--key-file <depositor key json>] [--fallback <qie address>] [--accept-fallback]
                     [--gas yes|no]   deliver QIE for gas (paid in the fee); default yes for arrive, no otherwise
+                    [--direction depart]   leave QIE instead: QUSDC on QIE → USDC on Base (arrive only)
   landfall resume   --network <n> --id <intent id>              continue a saved session until it ends
   landfall recover  --network <n> --file <recovery.json>       finish or unwind an intent from its recovery file
   landfall locks    --network <n> --depositor <address> [--hours <lookback, default 48>] [--from-block <n>]
@@ -33,16 +33,19 @@ const HELP = `landfall: Landfall from the command line
 Operations on the mainnet operational wallets (recorded under docs/results/baseline; add --dry-run to simulate):
   landfall ops balances
   landfall ops send --chain base|ethereum|bsc|qie --from <role> --to <role> --amount <x> [--token usdc]
+  landfall ops cctp --from <role> --to <role> --usdc <x>       USDC on Base → the recipient's address on Ethereum (filler pays the mint)
   landfall ops acquire-qie-bsc --bnb <amount> [--slippage-bps 200]
   landfall ops official-route --usdc <amount> [--max-eth-base-fee <gwei>]   (waits for cheap Ethereum gas)
   landfall ops vault-mint                                     (the route's last step alone: WUSDC → QUSDC)
 
-Sessions and recovery files are kept in ~/.landfall/<network>/ (override with LANDFALL_HOME).`;
+Sessions and recovery files are kept in ~/.landfall/<network>/, or <network>-depart/ (override with LANDFALL_HOME).`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     network: { type: "string", default: "testnet" },
+    source: { type: "string" },
+    direction: { type: "string" },
     kind: { type: "string" },
     amount: { type: "string" },
     to: { type: "string" },
@@ -55,6 +58,7 @@ const { values, positionals } = parseArgs({
     fallback: { type: "string" },
     "accept-fallback": { type: "boolean", default: false },
     gas: { type: "string" },
+    "max-fee": { type: "string" },
     id: { type: "string" },
     file: { type: "string" },
     depositor: { type: "string" },
@@ -72,8 +76,15 @@ const { values, positionals } = parseArgs({
 });
 
 const command = positionals[0];
-const network = command === "ops" ? loadNetwork("testnet") : loadNetwork(values.network as NetworkName);
-const home = join(process.env.LANDFALL_HOME ?? join(homedir(), ".landfall"), network.name);
+// A recovery file names its own source chain; otherwise --source picks it (Base by default).
+const recovered = command === "recover" && values.file ? importRecovery(readFileSync(values.file, "utf8")) : null;
+const network =
+  command === "ops"
+    ? loadNetwork("testnet")
+    : values.direction === "depart"
+      ? loadDepartNetwork(values.network as NetworkName)
+      : loadNetwork(values.network as NetworkName, recovered ? recovered.intent.route.srcChainId : (values.source as SourceChainKey | undefined));
+const home = join(process.env.LANDFALL_HOME ?? join(homedir(), ".landfall"), network.direction === "depart" ? `${network.name}-depart` : network.name);
 const store = new FileStore(join(home, "sessions"));
 const keyFrom = (file: string) => JSON.parse(readFileSync(file, "utf8")).privateKey as Hex;
 
@@ -92,6 +103,7 @@ async function main() {
         ...(values.fallback ? { fallback: values.fallback as Hex } : {}),
         acceptFallback: values["accept-fallback"] ?? false,
         ...(values.gas ? { gasDrop: values.gas === "yes" } : {}),
+        ...(values["max-fee"] ? { maxFee: parseUnits(values["max-fee"], 6) } : {}),
         recoveryDir: home,
       });
       console.log(JSON.stringify(result, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
@@ -103,7 +115,7 @@ async function main() {
       break;
     }
     case "recover": {
-      const session = importRecovery(readFileSync(values.file!, "utf8"));
+      const session = recovered!;
       await store.put(session);
       console.log(`imported ${session.id} (${session.status}); continuing`);
       const result = await finish(clientFor(network, store), session.id);
@@ -125,7 +137,7 @@ async function main() {
     }
     case "refund": {
       const payer = privateKeyToAccount(keyFrom(values["payer-key-file"]!));
-      const chain = network.source.chainId === base.id ? base : baseSepolia;
+      const chain = defineChain({ id: network.source.chainId, name: network.label, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: network.source.rpcUrls } } });
       const wallet = createWalletClient({ account: payer, chain, transport: sourceTransport(network) });
       const hash = await wallet.sendTransaction({
         to: network.source.escrow,
@@ -146,6 +158,7 @@ async function main() {
       else if (sub === "send") await send({ chain: values.chain as ChainName, from: values.from as Role, to: values.to as Role, amount: values.amount!, ...(values.token === "usdc" ? { token: "usdc" as const } : {}), dryRun });
       else if (sub === "acquire-qie-bsc") await acquireQieViaBsc({ bnb: values.bnb!, slippageBps: Number(values["slippage-bps"] ?? 200), dryRun });
       else if (sub === "vault-mint") await vaultMint({ dryRun });
+      else if (sub === "cctp") await cctpToEthereum({ usdc: values.usdc!, from: values.from as Role, to: values.to as Role, dryRun });
       else if (sub === "official-route") await officialRoute({ usdc: values.usdc!, dryRun, ...(values["max-eth-base-fee"] ? { maxEthBaseFeeGwei: Number(values["max-eth-base-fee"]) } : {}) });
       else console.log(HELP);
       break;

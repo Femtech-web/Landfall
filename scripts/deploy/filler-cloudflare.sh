@@ -9,22 +9,38 @@
 # signing with the same keys collide on nonces.
 set -euo pipefail
 
-network="${1:?usage: filler-cloudflare.sh testnet|mainnet [--secrets | --dry-run]}"
+# testnet-depart and mainnet-depart deploy the reverse route's filler (QUSDC on QIE out to USDC on Base): a separate
+# Worker with its own state, its own operator key (.secrets/depart-operator.json) and deployments/<network>/depart/.
+network="${1:?usage: filler-cloudflare.sh testnet|mainnet|testnet-depart|mainnet-depart [--secrets | --dry-run]}"
 flag="${2:-}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root/services/filler"
 config="wrangler.$network.jsonc"
 [[ -f "$config" ]] || { echo "no $config" >&2; exit 1; }
+base_network="${network%-depart}"
 
-deployments=$(node -e '
-  const fs = require("fs"), dir = process.argv[1];
-  const read = (leg) => JSON.parse(fs.readFileSync(`${dir}/${leg}.json`, "utf8"));
-  process.stdout.write(JSON.stringify({ source: read("source"), destination: read("destination") }));
-' "$root/deployments/$network")
+if [[ "$network" == *-depart ]]; then
+  operator_role="depart-operator"
+  deployments=$(node -e '
+    const fs = require("fs"), dir = process.argv[1];
+    const read = (leg) => JSON.parse(fs.readFileSync(`${dir}/depart/${leg}.json`, "utf8"));
+    process.stdout.write(JSON.stringify({ source: read("source"), destination: read("destination") }));
+  ' "$root/deployments/$base_network")
+  # The destination of a departure is Base.
+  if [[ "$base_network" == "testnet" ]]; then dst_rpc="https://sepolia.base.org"; else dst_rpc="https://mainnet.base.org"; fi
+else
+  operator_role="operator"
+  deployments=$(node -e '
+    const fs = require("fs"), dir = process.argv[1];
+    const read = (leg) => JSON.parse(fs.readFileSync(`${dir}/${leg}.json`, "utf8"));
+    const extra = fs.existsSync(`${dir}/sources`) ? fs.readdirSync(`${dir}/sources`).filter((f) => f.endsWith(".json")).sort().map((f) => read(`sources/${f.slice(0, -5)}`)) : [];
+    process.stdout.write(JSON.stringify({ source: read("source"), sources: extra, destination: read("destination") }));
+  ' "$root/deployments/$base_network")
+  if [[ "$base_network" == "testnet" ]]; then dst_rpc="https://rpc4testnet.qie.digital"; else dst_rpc="https://rpc1mainnet.qie.digital"; fi
+fi
 
-if [[ "$network" == "testnet" ]]; then qie_rpc="https://rpc4testnet.qie.digital"; else qie_rpc="https://rpc1mainnet.qie.digital"; fi
-# Scanners start near the head; once running, the Durable Object keeps its own cursors.
-from_block=$(cast block-number --rpc-url "$qie_rpc")
+# Scanners start near the destination chain's head; once running, the Durable Object keeps its own cursors.
+from_block=$(cast block-number --rpc-url "$dst_rpc")
 from_block=$((from_block - 100))
 
 if [[ "$flag" == "--dry-run" ]]; then
@@ -36,8 +52,8 @@ if [[ "$flag" == "--secrets" ]]; then
   node -e '
   const fs = require("fs"), dir = process.argv[1];
   const key = (role) => JSON.parse(fs.readFileSync(`${dir}/${role}.json`, "utf8")).privateKey;
-  process.stdout.write(JSON.stringify({ FILLER_KEY: key("filler"), OPERATOR_KEY: key("operator") }));
-' "$root/.secrets" | npx wrangler secret bulk --config "$config"
+  process.stdout.write(JSON.stringify({ FILLER_KEY: key("filler"), OPERATOR_KEY: key(process.argv[2]) }));
+' "$root/.secrets" "$operator_role" | npx wrangler secret bulk --config "$config"
 fi
 npx wrangler deploy --config "$config" --define "__DEPLOYMENTS__:$deployments" --var "DESTINATION_FROM_BLOCK:$from_block"
 echo "deployed $network: check https://landfall-filler-$network.<your-subdomain>.workers.dev/v1/health"

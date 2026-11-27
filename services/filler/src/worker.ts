@@ -7,17 +7,19 @@ import type { Hex } from "viem";
 
 import { createApi } from "./api.js";
 import { connect } from "./chains.js";
-import { type Deployments, networkConfig } from "./config.js";
+import { type Deployments, departConfig, networkConfig, pricedSourceChains } from "./config.js";
 import { Engine } from "./engine.js";
 import { LiveMarket } from "./market.js";
 import { type Sql, Store } from "./store.js";
 
-/** deployments/<network>/{source,destination}.json, injected at build time by scripts/deploy/filler-cloudflare.sh. */
+/** deployments/<network>/{source,destination}.json and sources/*.json, injected at build time by scripts/deploy/filler-cloudflare.sh. */
 declare const __DEPLOYMENTS__: Deployments;
 
 interface Env {
   FILLER: DurableObjectNamespace<FillerNode>;
   NETWORK: "testnet" | "mainnet";
+  /** "depart" runs the reverse route (QUSDC on QIE out to USDC on Base). */
+  DIRECTION?: "arrive" | "depart";
   FILLER_KEY: string;
   OPERATOR_KEY: string;
   TICK_MS?: string;
@@ -43,14 +45,15 @@ export class FillerNode extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    const config = networkConfig(env.NETWORK, __DEPLOYMENTS__, env as Record<string, string | undefined>);
+    const vars = env as Record<string, string | undefined>;
+    const config = env.DIRECTION === "depart" ? departConfig(env.NETWORK, __DEPLOYMENTS__, vars) : networkConfig(env.NETWORK, __DEPLOYMENTS__, vars);
     const log = (event: string, data: Record<string, unknown> = {}) =>
       console.log(JSON.stringify({ at: new Date().toISOString(), network: env.NETWORK, event, ...data }, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
     this.engine = new Engine({
       config,
       store: new Store(durableSql(ctx.storage.sql)),
       clients: connect(config, { filler: env.FILLER_KEY as Hex, operator: env.OPERATOR_KEY as Hex }),
-      market: new LiveMarket({ log }),
+      market: new LiveMarket({ log, sourceChains: pricedSourceChains(config), serveStaleMs: 5 * 60_000 }),
       log,
     });
     this.api = createApi(this.engine, config, (env.ALLOWED_ORIGINS ?? "*").split(","), log);

@@ -14,7 +14,8 @@ import { keccak256 } from "viem";
  * Independently of the mode, `fillTransaction: "intrinsic"` answers eth_fillTransaction the way QIE nodes do: with
  * a gas limit covering only the intrinsic cost, as if the call were never executed. `estimateScale` scales every
  * eth_estimateGas answer, to emulate estimates with too little headroom. `legacyReceipts` drops effectiveGasPrice
- * from receipts, as QIE mainnet nodes do for legacy transactions.
+ * from receipts, as QIE mainnet nodes do for legacy transactions. `l1Fee` adds an OP-stack L1 data fee (wei) to every
+ * receipt, as Base's nodes report it.
  */
 export type ProxyMode = "pass" | "down" | "blackhole" | "lie";
 
@@ -26,6 +27,7 @@ export interface RpcProxy {
   fillTransaction: "intrinsic" | null;
   estimateScale: number | null;
   legacyReceipts: boolean;
+  l1Fee: bigint | null;
   readonly bodies: string[];
   close(): Promise<void>;
 }
@@ -38,6 +40,7 @@ export async function startProxy(upstream: string): Promise<RpcProxy> {
     fillTransaction: null,
     estimateScale: null,
     legacyReceipts: false,
+    l1Fee: null,
     bodies: [],
     close: async () => {},
   };
@@ -71,7 +74,8 @@ export async function startProxy(upstream: string): Promise<RpcProxy> {
     }
     const upstreamResponse = await fetch(upstream, { method: "POST", headers: { "content-type": "application/json" }, body });
     const text = await upstreamResponse.text();
-    res.writeHead(upstreamResponse.status, { "content-type": "application/json" }).end(state.legacyReceipts ? withoutEffectiveGasPrice(calls, text) : text);
+    const rewritten = state.l1Fee !== null ? withL1Fee(calls, text, state.l1Fee) : text;
+    res.writeHead(upstreamResponse.status, { "content-type": "application/json" }).end(state.legacyReceipts ? withoutEffectiveGasPrice(calls, rewritten) : rewritten);
   });
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -114,6 +118,14 @@ function withoutEffectiveGasPrice(calls: { id: unknown; method: string }[], text
   if (receipts.size === 0) return text;
   const parsed = JSON.parse(text);
   for (const r of Array.isArray(parsed) ? parsed : [parsed]) if (receipts.has(r.id) && r.result) delete r.result.effectiveGasPrice;
+  return JSON.stringify(parsed);
+}
+
+function withL1Fee(calls: { id: unknown; method: string }[], text: string, fee: bigint): string {
+  const receipts = new Set(calls.filter((c) => c.method === "eth_getTransactionReceipt").map((c) => c.id));
+  if (receipts.size === 0) return text;
+  const parsed = JSON.parse(text);
+  for (const r of Array.isArray(parsed) ? parsed : [parsed]) if (receipts.has(r.id) && r.result) r.result.l1Fee = `0x${fee.toString(16)}`;
   return JSON.stringify(parsed);
 }
 

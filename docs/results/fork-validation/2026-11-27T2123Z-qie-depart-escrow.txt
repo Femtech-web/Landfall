@@ -1,0 +1,13 @@
+suite:   qie-depart-escrow (B8)
+commit:  b8eb24c (plus uncommitted reverse-route work)
+block:   12218840
+forge:   forge Version: 1.4.4-stable
+
+Ran 4 tests for test/fork/qie/DepartEscrow.qie.t.sol:DepartEscrowQieForkTest
+[PASS] test_fork_lockThenClaim_movesRealQusdcExactly() (gas: 274687)
+[PASS] test_fork_refundAfterExpiry_byAThirdParty_paysTheTipAndTheRest() (gas: 268684)
+[PASS] test_fork_stage1Caps_andLockRulesHold() (gas: 97903)
+[PASS] test_fork_withoutApproval_nothingMoves() (gas: 238851)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 1.18s (2.66ms CPU time)
+
+Ran 1 test suite in 1.18s (1.18s CPU time): 4 tests passed, 0 failed, 0 skipped (4 total tests)

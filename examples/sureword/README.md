@@ -2,6 +2,8 @@
 
 Sureword records backed commercial promises on QIE. A client and a freelancer sign the same terms, and the client backs a share of the payment from a reserve that cannot back anything else. From then on the parties' own actions and the clock settle the outcome. Each outcome goes on the client's public record, which no one can edit, including whoever deployed the contract.
 
+**Live:** [sureword-neon.vercel.app](https://sureword-neon.vercel.app) (QIE mainnet and testnet).
+
 Sureword is a reference application for [Landfall](../../README.md): a client with USDC on Base funds a reserve, or pays a commitment, through Landfall's public widget. Sureword is not part of Landfall's hackathon submission, and it is not a product we operate.
 
 ## How a commitment runs

@@ -3,6 +3,7 @@ import {
   INTENT_VERSION,
   type Intent,
   type UsdcDomain,
+  departEscrowAbi,
   generateSecret,
   hashSecret,
   intentId,
@@ -15,6 +16,7 @@ import {
   bytesToHex,
   domainSeparator,
   encodeFunctionData,
+  erc20Abi,
   keccak256,
   parseAbi,
   zeroAddress,
@@ -33,7 +35,16 @@ import type { SessionStore } from "./store.js";
 export interface LandfallClientConfig {
   endpoints: ChainEndpoints;
   /** EIP-712 domain of the source chain's USDC; its verifying contract is the source token. */
+  /**
+   * The source token's EIP-712 domain. For a departure (QUSDC leaving QIE) only `verifyingContract` is used: it is the
+   * QUSDC token, which has no EIP-3009.
+   */
   usdcDomain: UsdcDomain;
+  /**
+   * "depart" when the source is a DepartEscrow on QIE: the depositor locks QUSDC with two transactions of their own
+   * (lockCalls) instead of signing an authorization. Default: "arrive".
+   */
+  direction?: "arrive" | "depart";
   qusdc: Address;
   qieIds: { free: Address; paid: Address };
   relayer: Relayer;
@@ -101,7 +112,7 @@ export class LandfallClient {
    * signed, so closing the tab after signing can never lose them.
    */
   async prepare(request: PrepareRequest): Promise<Session> {
-    await this.checkUsdcDomain();
+    if (this.config.direction !== "depart") await this.checkUsdcDomain();
     const quote = await this.config.relayer.quote({
       srcChainId: this.config.endpoints.source.chainId,
       depositor: request.depositor,
@@ -186,8 +197,26 @@ export class LandfallClient {
   }
 
   /** Record the depositor's signature after checking it (EOA or ERC-1271) against the source chain. */
+  /** Leaving QIE: the depositor's two transactions on QIE, in order. Approve exactly the amount, then lock. */
+  lockCalls(session: Session): { to: Hex; data: Hex }[] {
+    if (this.config.direction !== "depart") throw new Error("only a departing intent is locked by its depositor");
+    const { intent } = session;
+    return [
+      { to: intent.source.token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [intent.route.srcEscrow, intent.source.amountIn] }) },
+      { to: intent.route.srcEscrow, data: encodeFunctionData({ abi: departEscrowAbi, functionName: "lock", args: [intent] }) },
+    ];
+  }
+
+  /** Leaving QIE: once the depositor's lock is mined, confirm it on chain and make the session ready to submit. */
+  async confirmLock(id: Hex): Promise<Session> {
+    const session = await this.load(id);
+    if ((await this.chains.sourceStatus(id)) !== "locked") throw new Error("the lock is not on QIE yet");
+    return this.save({ ...session, signature: "0x", status: "signed" });
+  }
+
   async attachSignature(id: Hex, signature: Hex): Promise<Session> {
     const session = await this.load(id);
+    if (this.config.direction === "depart") throw new Error("a departing intent is authorized by its lock, not a signature");
     const valid = await this.chains.source.verifyTypedData({
       address: session.intent.source.depositor,
       ...this.authorization(session),

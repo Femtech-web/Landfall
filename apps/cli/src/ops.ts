@@ -31,7 +31,7 @@ import { base, bsc, mainnet } from "viem/chains";
 
 import { ROOT } from "./networks.js";
 
-export type Role = "deployer" | "filler" | "operator" | "tester";
+export type Role = "deployer" | "filler" | "operator" | "tester" | "depart-operator";
 export type ChainName = "base" | "ethereum" | "bsc" | "qie";
 
 const qieChain = defineChain({ id: QIE.chainId, name: "QIE", nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 }, rpcUrls: { default: { http: [...QIE.rpcUrls] } } });
@@ -113,7 +113,8 @@ class Log {
     if (this.dryRun) return;
     const dir = join(ROOT, "docs", "results", "baseline");
     mkdirSync(dir, { recursive: true });
-    const stamp = new Date(this.started).toISOString().replace(/[:.]/g, "").slice(0, 15) + "Z";
+    // Seconds included: two runs started in the same minute must not overwrite each other's record.
+    const stamp = new Date(this.started).toISOString().replace(/[-:.]/g, "").slice(0, 15) + "Z";
     const record = { operation: this.name, startedAt: new Date(this.started).toISOString(), elapsedSeconds: Math.round((Date.now() - this.started) / 1000), ...extra, steps: this.steps };
     writeFileSync(join(dir, `${stamp}-${this.name}.json`), toJson(record));
     console.log(`recorded docs/results/baseline/${stamp}-${this.name}.json`);
@@ -215,6 +216,41 @@ async function cheapEthereumGas(log: Log, maxGwei: number | undefined) {
   }
 }
 
+/**
+ * Move USDC from Base to `to`'s address on Ethereum through CCTP, at standard finality (no fast-transfer fee). `from`
+ * burns on Base; the filler submits the mint on Ethereum, so the recipient needs no ETH.
+ */
+export async function cctpToEthereum(options: { usdc: string; from: Role; to: Role; dryRun: boolean }) {
+  const log = new Log(`cctp-base-ethereum-${options.to}`, options.dryRun);
+  const amount = parseUnits(options.usdc, 6);
+  const recipient = addressOf(options.to);
+  const baseWallet = signer("base", options.from);
+  const ethWallet = signer("ethereum", "filler");
+  const balance = () => reader("ethereum").readContract({ address: A.usdcEthereum, abi: erc20Abi, functionName: "balanceOf", args: [recipient] });
+
+  await log.tx("base", `approve USDC → CCTP TokenMessenger (${options.from})`, () => baseWallet.writeContract({ address: A.usdcBase, abi: erc20Abi, functionName: "approve", args: [A.tokenMessenger, amount] }));
+  const burn = await log.tx("base", `CCTP depositForBurn → ${options.to} on Ethereum`, () =>
+    baseWallet.writeContract({ address: A.tokenMessenger, abi: abi.messenger, functionName: "depositForBurn", args: [amount, CCTP_DOMAIN.ethereum, pad(recipient), A.usdcBase, pad("0x00"), 0n, 2_000] }),
+    `${options.usdc} USDC`,
+  );
+  if (options.dryRun || !burn) return;
+
+  log.note("base", "waiting", "for Circle's attestation (standard transfers wait for Base finality)");
+  const attested = await waitFor(
+    "the CCTP attestation",
+    async () => (await (await fetch(`https://iris-api.circle.com/v2/messages/${CCTP_DOMAIN.base}?transactionHash=${burn}`)).json()) as { messages?: { status: string; message: Hex; attestation: Hex }[] },
+    (r) => r.messages?.[0]?.status === "complete",
+    60 * 60_000,
+    20_000,
+  );
+  const { message, attestation } = attested.messages![0]!;
+  const before = await balance();
+  await log.tx("ethereum", "CCTP receiveMessage (mint USDC, sent by the filler)", () => ethWallet.writeContract({ address: A.messageTransmitter, abi: abi.transmitter, functionName: "receiveMessage", args: [message, attestation] }));
+  const minted = (await balance()) - before;
+  log.note("ethereum", "minted", `${formatUnits(minted, 6)} USDC to ${options.to} (${recipient})`);
+  log.save({ from: options.from, to: options.to, recipient, usdc: options.usdc, minted: formatUnits(minted, 6) });
+}
+
 export async function officialRoute(options: { usdc: string; dryRun: boolean; maxEthBaseFeeGwei?: number }) {
   const log = new Log("official-route", options.dryRun);
   const filler = addressOf("filler");
@@ -286,8 +322,8 @@ export async function vaultMint(options: { dryRun: boolean }) {
 
 /** Native and USDC balances of every role on every chain. */
 export async function balances() {
-  const roles: Role[] = ["deployer", "filler", "operator", "tester"];
-  console.log(`${"role".padEnd(9)} ${"base ETH".padEnd(11)} ${"base USDC".padEnd(10)} ${"eth ETH".padEnd(11)} ${"bsc BNB".padEnd(11)} ${"qie QIE".padEnd(10)} qie QUSDC`);
+  const roles: Role[] = ["deployer", "filler", "operator", "tester", "depart-operator"];
+  console.log(`${"role".padEnd(16)} ${"base ETH".padEnd(11)} ${"base USDC".padEnd(10)} ${"eth ETH".padEnd(11)} ${"bsc BNB".padEnd(11)} ${"qie QIE".padEnd(10)} qie QUSDC`);
   for (const role of roles) {
     const a = addressOf(role);
     const [be, bu, ee, bb, qq, qu] = await Promise.all([
@@ -299,6 +335,6 @@ export async function balances() {
       reader("qie").readContract({ address: A.qusdc, abi: erc20Abi, functionName: "balanceOf", args: [a] }),
     ]);
     const e = (v: bigint) => Number(formatEther(v)).toFixed(6).padEnd(11);
-    console.log(`${role.padEnd(9)} ${e(be)} ${formatUnits(bu, 6).padEnd(10)} ${e(ee)} ${e(bb)} ${Number(formatEther(qq)).toFixed(4).padEnd(10)} ${formatUnits(qu, 6)}`);
+    console.log(`${role.padEnd(16)} ${e(be)} ${formatUnits(bu, 6).padEnd(10)} ${e(ee)} ${e(bb)} ${Number(formatEther(qq)).toFixed(4).padEnd(10)} ${formatUnits(qu, 6)}`);
   }
 }

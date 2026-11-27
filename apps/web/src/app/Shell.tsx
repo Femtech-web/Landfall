@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
-import { NETWORKS } from "../config/networks";
+import { DEPARTS, NETWORKS } from "../config/networks";
 import { setNetwork, useNetwork } from "../lib/network";
 import { Segmented } from "../ui/Segmented";
 import { Wordmark } from "./Logo";
@@ -13,8 +13,7 @@ const NAV = [
   { to: "/app", label: "Send" },
   { to: "/activity", label: "Activity" },
   { to: "/recover", label: "Recover" },
-  { to: "/evidence", label: "Evidence" },
-  { to: "/judges", label: "Judges" },
+  { to: "/transparency", label: "Transparency" },
   { to: "/docs", label: "Docs" },
 ];
 
@@ -42,7 +41,7 @@ function ModeBanner() {
         <span className={styles.bannerDot} aria-hidden />
         {network.testTokens ? (
           <span>
-            <strong>Testnet sandbox.</strong> {network.route}. Test tokens with no value; QIE ID, QUSDC and apps are testnet stand-ins.
+            <strong>Testnet sandbox.</strong> {network.route}{DEPARTS[network.key] ? ", and back to Base Sepolia" : ""}. Test tokens with no value; QIE ID, QUSDC and apps are testnet stand-ins.
           </span>
         ) : (
           <span>
@@ -112,7 +111,7 @@ export function Shell() {
         <div className={`container ${styles.footerInner}`}>
           <div className={styles.footerBrand}>
             <Wordmark />
-            <p>USDC from Base, finished on QIE. One signature, no bridge tabs, no gas token to find first.</p>
+            <p>USDC from Base and Ethereum, finished on QIE. One signature, no bridge tabs, no gas token to find first.</p>
           </div>
           <div className={styles.footerCols}>
             <div>
@@ -123,9 +122,9 @@ export function Shell() {
             </div>
             <div>
               <p className="eyebrow">Proof</p>
-              <Link to="/evidence">Evidence center</Link>
+              <Link to="/transparency">Transparency</Link>
               <Link to="/docs/security">Security model</Link>
-              <Link to="/judges">Judge walkthrough</Link>
+              <Link to="/tour">Guided tour</Link>
             </div>
             <div>
               <p className="eyebrow">Build</p>

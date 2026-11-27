@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { Navigate, createBrowserRouter } from "react-router";
 
 import { HomePage } from "../features/home/HomePage";
 import { NotFound } from "./NotFound";
@@ -15,8 +15,11 @@ export const router = createBrowserRouter([
       { path: "app/:id", lazy: () => import("../features/send/IntentPage").then((m) => ({ Component: m.IntentPage })) },
       { path: "activity", lazy: () => import("../features/activity/ActivityPage").then((m) => ({ Component: m.ActivityPage })) },
       { path: "recover", lazy: () => import("../features/recover/RecoverPage").then((m) => ({ Component: m.RecoverPage })) },
-      { path: "evidence", lazy: () => import("../features/evidence/EvidencePage").then((m) => ({ Component: m.EvidencePage })) },
-      { path: "judges", lazy: () => import("../features/judges/JudgesPage").then((m) => ({ Component: m.JudgesPage })) },
+      { path: "transparency", lazy: () => import("../features/evidence/EvidencePage").then((m) => ({ Component: m.EvidencePage })) },
+      { path: "tour", lazy: () => import("../features/judges/JudgesPage").then((m) => ({ Component: m.JudgesPage })) },
+      // Earlier names, kept so shared links keep working.
+      { path: "evidence", element: <Navigate to="/transparency" replace /> },
+      { path: "judges", element: <Navigate to="/tour" replace /> },
       { path: "docs", lazy: () => import("../features/docs/DocsPage").then((m) => ({ Component: m.DocsPage })) },
       { path: "docs/:slug", lazy: () => import("../features/docs/DocsPage").then((m) => ({ Component: m.DocsPage })) },
       { path: "*", element: <NotFound /> },

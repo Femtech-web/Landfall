@@ -1,0 +1,8 @@
+{
+  "chainId": 1983,
+  "maxAmount": 50000000,
+  "maxOpen": 1000000000,
+  "network": "testnet",
+  "sourceEscrow": "0xF0fC3eb5aCD9e15E66bf1513464553D364A0e1d1",
+  "usdc": "0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716"
+}

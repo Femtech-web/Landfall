@@ -2,13 +2,15 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { HttpRelayer, LandfallClient, type SessionStore, type StepResult, exportRecovery } from "@landfall/sdk";
-import { type Address, type Hex, encodeAbiParameters, keccak256, stringToHex } from "viem";
+import { type Address, type Hex, createPublicClient, createWalletClient, defineChain, encodeAbiParameters, keccak256, stringToHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-import type { Network } from "./networks.js";
+import { type Network, sourceTransport } from "./networks.js";
 
-export function clientFor(network: Network, store: SessionStore, overrides: { qieRpcUrls?: string[] } = {}): LandfallClient {
+export function clientFor(network: Network, store: SessionStore, overrides: { qieRpcUrls?: string[]; maxFlatFee?: bigint } = {}): LandfallClient {
   return new LandfallClient({
+    ...(overrides.maxFlatFee !== undefined ? { maxFlatFee: overrides.maxFlatFee } : {}),
+    ...(network.direction ? { direction: network.direction } : {}),
     endpoints: {
       source: { chainId: network.source.chainId, rpcUrls: network.source.rpcUrls, escrow: network.source.escrow },
       qie: { chainId: network.qie.chainId, rpcUrls: overrides.qieRpcUrls ?? network.qie.rpcUrls, executor: network.qie.executor },
@@ -33,6 +35,8 @@ export interface SendOptions {
   acceptFallback: boolean;
   /** Have QIE delivered for gas; the SDK defaults to true for Arrive, false otherwise. */
   gasDrop?: boolean;
+  /** Accept a fee up to this many USDC base units (the SDK's default ceiling is 0.05 USDC or 1%). */
+  maxFee?: bigint;
   recoveryDir: string;
 }
 
@@ -75,7 +79,7 @@ export function actionFor(network: Network, options: SendOptions, depositor: Add
 /** Prepare, sign with the depositor's key, save a recovery file, submit, and step until done. */
 export async function sendIntent(network: Network, store: SessionStore, key: Hex, options: SendOptions): Promise<Timeline> {
   const depositor = privateKeyToAccount(key);
-  const client = clientFor(network, store);
+  const client = clientFor(network, store, options.maxFee !== undefined ? { maxFlatFee: options.maxFee } : {});
   const marks: Timeline["marks"] = [{ at: Date.now(), event: "start" }];
   const session = await client.prepare({
     depositor: depositor.address,
@@ -85,8 +89,25 @@ export async function sendIntent(network: Network, store: SessionStore, key: Hex
     acceptFallback: options.acceptFallback,
     ...(options.gasDrop !== undefined ? { gasDrop: options.gasDrop } : {}),
   });
-  await client.attachSignature(session.id, await depositor.signTypedData(client.authorization(session)));
-  marks.push({ at: Date.now(), event: "signed" });
+  if (network.direction === "depart") {
+    // QUSDC has no EIP-3009: the depositor approves and locks on QIE themselves, paying QIE gas.
+    const chain = defineChain({ id: network.source.chainId, name: "QIE", nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 }, rpcUrls: { default: { http: network.source.rpcUrls } } });
+    const wallet = createWalletClient({ account: depositor, chain, transport: sourceTransport(network) });
+    const reader = createPublicClient({ chain, transport: sourceTransport(network) });
+    for (const call of client.lockCalls(session)) {
+      // QIE's estimates leave no headroom.
+      const gas = ((await reader.estimateGas({ account: depositor.address, ...call })) * 13n) / 10n;
+      const hash = await wallet.sendTransaction({ ...call, gas, type: "legacy", gasPrice: await reader.getGasPrice() });
+      const receipt = await reader.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") throw new Error(`lock transaction ${hash} reverted`);
+      marks.push({ at: Date.now(), event: `qie:${hash}` });
+    }
+    await client.confirmLock(session.id);
+    marks.push({ at: Date.now(), event: "locked" });
+  } else {
+    await client.attachSignature(session.id, await depositor.signTypedData(client.authorization(session)));
+    marks.push({ at: Date.now(), event: "signed" });
+  }
   writeFileSync(join(options.recoveryDir, `${session.id}.recovery.json`), exportRecovery(await client.load(session.id)), { mode: 0o600 });
   await client.submit(session.id);
   marks.push({ at: Date.now(), event: "submitted" });

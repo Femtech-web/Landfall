@@ -2,7 +2,7 @@ import type { ChainView, Decision, Session } from "@landfall/sdk";
 import { useEffect, useState } from "react";
 import type { Hex } from "viem";
 
-import { NETWORKS, type NetworkProfile } from "../../config/networks";
+import { type NetworkProfile, PROFILES, withSource } from "../../config/networks";
 import { type Logbook, type RelayerRecord, clientFor, markLog, readLog, relayerRecord, sessionStore } from "../../lib/landfall";
 import { phaseOf, reached, terminal } from "./stages";
 
@@ -19,8 +19,12 @@ export interface IntentState {
 
 const POLL_MS = 2_500;
 
-export const networkOf = (session: Session): NetworkProfile | null =>
-  Object.values(NETWORKS).find((n) => n.source.chainId === Number(session.intent.route.srcChainId)) ?? null;
+/** The network serving the session's source chain, bound to that chain; a departure's source is QIE. */
+export function networkOf(session: Session): NetworkProfile | null {
+  const chainId = Number(session.intent.route.srcChainId);
+  const network = PROFILES.find((n) => n.sources.some((s) => s.chainId === chainId));
+  return network ? withSource(network, chainId) : null;
+}
 
 /**
  * Drives an intent from this browser: every tick calls the SDK's `step`, which observes both chains and applies the

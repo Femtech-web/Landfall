@@ -31,5 +31,8 @@ No. Arrive includes it by default, because landing on QIE without gas is the pro
 **What are the Stage 1 limits on mainnet?**
 At most 2 USDC per intent and 50 USDC open at once, fixed in the contracts. Raising them means a new deployment.
 
+**Can I leave QIE the same way?**
+Yes: QUSDC on QIE out to USDC on Base, on mainnet and testnet, with the same intent, hashlock, refunds and Stage 1 caps. Choose **From QIE** on the Send page. One difference: QUSDC has no signature-based transfer, so you send two transactions on QIE, an approval for exactly the amount and the lock, and pay their QIE gas (a fraction of a cent). The filler delivers USDC on Base, with ETH for gas if you want it.
+
 **Which source chains?**
-Base first. Arbitrum and Ethereum follow only after the Base route is proven on mainnet.
+Base and Ethereum are live on mainnet, each proven with real funds (Transparency). The filler, SDK, CLI and app also serve Arbitrum and OP Mainnet, plus their Sepolia testnets. Each needs only its escrow deployed (`scripts/deploy/deploy-source.sh`), and the app lists a chain as live the moment its deployment is recorded. Every source chain uses Circle's native USDC and the same contract, with the same Stage 1 caps.

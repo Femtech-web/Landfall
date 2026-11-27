@@ -65,9 +65,13 @@ export function useRelayer(network: NetworkProfile): RelayerHealth | null {
   const [health, setHealth] = useState<RelayerHealth | null>(null);
   useEffect(() => {
     let stopped = false;
+    let misses = 0;
     const read = async () => {
       const value = await relayerHealth(network);
-      if (!stopped) setHealth(value);
+      if (stopped) return;
+      misses = value.online ? 0 : misses + 1;
+      // One slow check after a good one is a stalled public RPC, not an outage; two in a row are shown as offline.
+      setHealth((previous) => (misses === 1 && previous?.online ? previous : value));
     };
     setHealth(null);
     void read();

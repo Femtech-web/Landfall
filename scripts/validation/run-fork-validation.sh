@@ -32,5 +32,6 @@ run() {
 }
 
 run base-source-escrow 'test/fork/base/*' "$BASE_FORK_BLOCK"
-run qie-destination-executor 'test/fork/qie/*' "$QIE_FORK_BLOCK"
+run qie-destination-executor 'test/fork/qie/DestinationExecutor*' "$QIE_FORK_BLOCK"
+run qie-depart-escrow 'test/fork/qie/DepartEscrow*' "$QIE_FORK_BLOCK"
 echo "recorded in $OUT"

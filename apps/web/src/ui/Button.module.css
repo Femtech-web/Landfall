@@ -1,7 +1,9 @@
 .button {
   --bg: var(--ink);
-  --fg: var(--surface-raised);
-  --bd: var(--ink);
+  --fg: var(--paper);
+  --bd: transparent;
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -9,14 +11,14 @@
   border: 1px solid var(--bd);
   background: var(--bg);
   color: var(--fg);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out),
-    transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  transition: background 180ms var(--ease-out), border-color 180ms var(--ease-out), color 180ms var(--ease-out),
+    transform 180ms var(--ease-out), box-shadow 220ms var(--ease-out), filter 180ms var(--ease-out);
 }
 
 .button:hover:not(:disabled) {
@@ -24,49 +26,52 @@
 }
 
 .button:active:not(:disabled) {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.985);
 }
 
 .button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .button[aria-busy="true"] {
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
+/* QIE's gradient. Dark ink on the bright gradient keeps every stop above 6:1 contrast. */
 .primary {
-  --bg: var(--signal);
-  --bd: var(--signal);
-  --fg: #fff;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 6px 16px -8px rgba(224, 69, 42, 0.7);
+  --bg: var(--gradient-brand);
+  --fg: #0a1405;
+  background-size: 140% 100%;
+  background-position: 0% 0%;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 30px -12px rgba(185, 242, 106, 0.65);
 }
 
 .primary:hover:not(:disabled) {
-  --bg: var(--signal-strong);
-  --bd: var(--signal-strong);
+  background-position: 100% 0%;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 14px 40px -12px rgba(79, 227, 210, 0.75);
 }
 
 .secondary {
   --bg: var(--ink);
-  --bd: var(--ink);
-  --fg: var(--paper);
+  --fg: #0a0811;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 8px 24px -14px rgba(255, 255, 255, 0.4);
 }
 
 .secondary:hover:not(:disabled) {
-  --bg: var(--night-2);
+  --bg: #ffffff;
 }
 
 .ghost {
-  --bg: transparent;
+  --bg: rgba(255, 255, 255, 0.03);
   --bd: var(--rule-strong);
   --fg: var(--ink);
+  backdrop-filter: blur(10px);
 }
 
 .ghost:hover:not(:disabled) {
-  --bd: var(--ink);
-  --bg: var(--surface-raised);
+  --bd: rgba(255, 255, 255, 0.32);
+  --bg: rgba(255, 255, 255, 0.07);
 }
 
 .quiet {
@@ -77,24 +82,24 @@
 
 .quiet:hover:not(:disabled) {
   --fg: var(--ink);
-  --bg: var(--paper-sunken);
+  --bg: rgba(255, 255, 255, 0.06);
 }
 
 .sm {
-  height: 32px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 14px;
   font-size: var(--text-sm);
 }
 
 .md {
-  height: 40px;
-  padding: 0 16px;
+  height: 42px;
+  padding: 0 18px;
   font-size: var(--text-base);
 }
 
 .lg {
-  height: 52px;
-  padding: 0 22px;
+  height: 54px;
+  padding: 0 26px;
   font-size: var(--text-md);
 }
 

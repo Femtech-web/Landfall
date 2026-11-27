@@ -1,6 +1,6 @@
 # Landfall
 
-Landfall takes USDC on Base and finishes something with it on QIE, from a single signature. You don't use a bridge interface, you don't need ETH on Base, and you don't need to buy QIE before your first transaction.
+Landfall takes USDC on another chain (Base and Ethereum today, with Arbitrum and OP Mainnet supported as their escrows deploy) and finishes something with it on QIE, from a single signature. You don't use a bridge interface, you don't need ETH, and you don't need to buy QIE before your first transaction.
 
 It does three things:
 
@@ -19,5 +19,5 @@ You sign an EIP-3009 authorization for USDC on Base. The authorization's nonce i
 - [How it works](/docs/how-it-works): the intent, the windows and every state an intent can be in.
 - [Security model](/docs/security): the guarantees, the assumptions behind them, and what each party can lose.
 - [SDK](/docs/sdk) and [Widget](/docs/widget): integrate Landfall into a wallet or a website.
-- [Integrations](/docs/integrations): accept USDC from Base inside a QIE application with one adapter contract.
+- [Integrations](/docs/integrations): accept USDC from other chains in a QIE application, with no contract for Arrive and Pay, and an adapter for Actions.
 - [Recovery](/docs/recovery): finish or unwind any intent without this website.

@@ -12,13 +12,13 @@ export interface Description {
 
 export function describe(session: Session, network: NetworkProfile): Description {
   const a = session.intent.action;
-  const amount = `${usdc(session.intent.source.amountIn)} USDC`;
+  const amount = `${usdc(session.intent.source.amountIn)} ${network.source.symbol}`;
   if (a.kind === ActionKind.Pay) return { kind: "Pay", title: `Pay ${a.name} ${amount}`, target: a.name };
   if (a.kind === ActionKind.Action) {
     const adapter = network.adapters.find((x) => x.address.toLowerCase() === a.adapter.toLowerCase());
     return { kind: "Action", title: adapter ? `${adapter.title} · ${amount}` : `Application action · ${amount}`, target: adapter?.app ?? a.adapter };
   }
-  return { kind: "Arrive", title: `Arrive on QIE with ${amount}`, target: a.recipient };
+  return { kind: "Arrive", title: `Arrive on ${network.qie.name} with ${amount}`, target: a.recipient };
 }
 
 export function outcomeCopy(session: Session, network: NetworkProfile): { title: string; body: string; tone: "success" | "warn" } {
@@ -34,7 +34,11 @@ export function outcomeCopy(session: Session, network: NetworkProfile): { title:
       return { title: "Delivered to you instead", body: `${d.target} stopped resolving before settlement. ${out} went to your fallback address.`, tone: "warn" };
     default:
       if (d.kind === "Pay") return { title: `${d.target} was paid`, body: `${out} reached the address ${d.target} resolved to when you signed.`, tone: "success" };
-      if (d.kind === "Action") return { title: `${d.target}: done`, body: `${out} paid into ${d.target} on QIE, in the same transaction as your claim.`, tone: "success" };
-      return { title: "You have landed on QIE", body: `${out} and gas for your first transactions are in ${session.intent.action.recipient}.`, tone: "success" };
+      if (d.kind === "Action") return { title: `${d.target}: done`, body: `${out} paid into ${d.target} on ${network.qie.name}, in the same transaction as your claim.`, tone: "success" };
+      return {
+        title: `You have landed on ${network.qie.name}`,
+        body: session.intent.destination.gasDrop > 0n ? `${out} and gas for your first transactions are in ${session.intent.action.recipient}.` : `${out} is in ${session.intent.action.recipient}.`,
+        tone: "success",
+      };
   }
 }

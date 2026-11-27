@@ -219,10 +219,15 @@
   padding: 14px 14px 14px 32px;
   border-radius: var(--radius);
   background: var(--sea-tint);
-  color: #0a4549;
+  border: 1px solid rgba(79, 227, 210, 0.2);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   display: grid;
   gap: 6px;
+}
+
+.assurances li::marker {
+  color: var(--sea);
 }
 
 .deadline,
@@ -369,4 +374,133 @@
   font-weight: 400;
   color: var(--ink-4);
   text-align: left;
+}
+
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pickerLabel,
+.pickerTo {
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+.pickerTo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--ink-2);
+  font-weight: 550;
+}
+
+.pickerButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color 160ms, background 160ms;
+}
+
+.pickerButton:hover,
+.pickerButton[aria-expanded="true"] {
+  border-color: rgba(185, 242, 106, 0.5);
+  background: rgba(185, 242, 106, 0.08);
+}
+
+.pickerButton svg:last-child {
+  color: var(--ink-3);
+  transition: transform 200ms var(--ease-out);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.pickerMenu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  left: 36px;
+  min-width: 240px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--rule-strong);
+  background: rgba(20, 16, 32, 0.96);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-lift);
+}
+
+.pickerMenu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickerMenu button:hover:not(:disabled),
+.pickerMenu button[aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pickerMenu button:disabled {
+  cursor: not-allowed;
+  color: var(--ink-4);
+}
+
+.pickerMenu button:disabled svg {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.pickerMenu em {
+  margin-left: auto;
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.pickerCheck {
+  margin-left: auto;
+  color: var(--sea-bright);
+}
+
+.chainNote {
+  margin-top: -4px;
+  font-size: var(--text-xs);
+  color: var(--brass);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }

@@ -87,7 +87,7 @@ const STEPS: Step[] = [
     time: "3 min",
     body: (
       <p>
-        The <Link to="/evidence">Evidence center</Link> separates local, fork, testnet and mainnet results. Fork suites run the contracts against real USDC on Base and
+        The <Link to="/transparency">Transparency</Link> page separates local, fork, testnet and mainnet results. Fork suites run the contracts against real USDC on Base and
         real QUSDC, QIE ID and Imole on QIE. The testnet campaigns are recorded with every transaction, failures included.
       </p>
     ),
@@ -123,7 +123,7 @@ export function JudgesPage() {
     <div className={`container ${styles.page}`}>
       <header className={styles.header}>
         <div>
-          <p className="eyebrow">Judge walkthrough · about 12 minutes</p>
+          <p className="eyebrow">Guided tour · about 12 minutes</p>
           <h1>See it work, then try to break it.</h1>
           <p className={styles.lede}>
             Everything below runs on the <strong>testnet sandbox</strong>: Base Sepolia to QIE testnet, with test tokens. QIE testnet has no QUSDC, QIE ID or Imole, so the

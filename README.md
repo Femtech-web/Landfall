@@ -20,7 +20,7 @@ We didn't invent cross-chain swaps. We measured a QIE adoption bottleneck and bu
 |---|---|---|
 | **QIE** | Digital trust infrastructure: QUSDC, QIE IDs, a fast EVM chain | Where every intent completes |
 | **Landfall** | **Access.** It makes QIE reachable from USDC people already hold elsewhere, with no bridge, no exchange and no QIE gas | This repository: contracts, SDK, filler, web app, widget |
-| **Sureword** | Financially accountable commerce on QIE: backed promises with records nobody can edit | [`examples/sureword`](examples/sureword/README.md): a reference application built on Landfall's public widget, live on QIE mainnet with a 20 QUSDC cap. It is not part of this submission |
+| **Sureword** | Financially accountable commerce on QIE: backed promises with records nobody can edit | [`examples/sureword`](examples/sureword/README.md): a reference application built on Landfall's public widget. It is live at [sureword-neon.vercel.app](https://sureword-neon.vercel.app), on QIE mainnet with a 20 QUSDC cap. It is not part of this submission |
 | **Imole** | Real-world energy payments: pay-as-you-go solar kits on QIE | An independent project, reached through `ImoleAdapter` and [`examples/imole-integration`](examples/imole-integration/README.md). This is not a partnership |
 
 ## Integrate
@@ -40,10 +40,17 @@ The [widget guide](https://landfall-nu.vercel.app/docs/widget) shows every frame
 > - **Testnet:** Base Sepolia → QIE testnet runs the full system: contracts, the filler/relayer/keeper service, the SDK and the web app. Campaign `2026-11-27T0834Z` passed 10/10 scenarios with every transaction recorded, unwinds included. Defects that only live networks exposed are listed with their fixes in [`docs/validation`](docs/validation/README.md#t-testnet-rehearsal-gate-before-real-money).
 > - **Mainnet:** Stage 1 was deployed 2026-11-27, after both fork suites passed again at that day's blocks. Measured the same day (every hash, fee and balance change is in [`docs/results/mainnet`](docs/results/mainnet/2026-11-27-stage1.md)):
 >   - **Arrive** from USDC on Base settled in **25.7 s**, signed by a wallet holding no ETH and no QIE.
+>   - **Arrive from USDC on Ethereum** settled in **36 s**, through the same filler. The fee was 7.1% of 1 USDC, almost all of it Ethereum gas.
 >   - **A payment into Imole's public demo solar kit** settled in **25.5 s**.
 >   - **A failing action was delivered to the fallback**, and **a declined preview unwound**: the fill was refunded 5 s after its deadline.
 >   - The filler's ledger values every receipt at the price actually paid.
 >   - Two incidents were found live; both are fixed and written up.
+> - **Leaving QIE (reverse route):** QUSDC on QIE out to USDC on Base, live on mainnet with the same caps. It uses the same intent and hashlock, with a `DepartEscrow` on QIE: QUSDC has no EIP-3009, so the depositor approves and locks it with two QIE transactions.
+>   - The `DepartEscrow` fork suite (B8) passed 4/4 against the real QUSDC before deployment.
+>   - On testnet, from the CLI and the web app, a departure settled 19 s after the approval.
+>   - On mainnet, 0.5 QUSDC settled as 0.470146 USDC plus ETH for gas, in 93 s. That time includes a minute lost to a defect, since fixed.
+>   - Three live defects are written up with their fixes in [`docs/results/testnet/2026-11-27-depart`](docs/results/testnet/2026-11-27-depart/README.md) and [`docs/results/mainnet`](docs/results/mainnet/2026-11-27-stage1.md).
+> - **Source chains:** Base and Ethereum are live on mainnet, with the same caps. The filler, SDK, CLI and app also serve Arbitrum and OP Mainnet, plus the Sepolia testnets. Each chain is ready the moment its escrow is deployed with `scripts/deploy/deploy-source.sh`; a two-chain lifecycle test covers it.
 
 ## How it works
 
@@ -60,9 +67,11 @@ Landfall is trust-minimized against the filler and its own services. It is **not
 ```
 contracts/evm/                Foundry (solc 0.8.28, evm_version shanghai: QIE rejects Cancun opcodes)
   src/intent/                 Intent schema, id, window ordering
-  src/source/SourceEscrow.sol            Base (and later Arbitrum, Ethereum): 3009 pull + hash time-lock
+  src/source/SourceEscrow.sol            Base and Ethereum (Arbitrum, OP ready): 3009 pull + hash time-lock
+  src/source/DepartEscrow.sol            QIE, for leaving QIE: the depositor's own lock + the same hash time-lock
   src/destination/DestinationExecutor.sol QIE: fill, execute-or-deliver settlement, refunds
   src/destination/QieNames.sol           on-chain QIE ID resolution
+  src/destination/NoNames.sol            resolves nothing: the executor on Base for the reverse route
   src/adapters/ImoleAdapter.sol          pay an Imole PAYG plan
   src/testnet/                TESTNET ONLY stand-ins: tQUSDC, QIE ID registries, a merchant and a refusing app
   test/unit/                  offline fuzz properties and golden-vector generation
@@ -80,7 +89,7 @@ apps/web/                     web app: send, track, recover, evidence center, ju
 fixtures/golden/              contract-generated vectors that every TypeScript package is tested against
 docs/security/                settlement guarantees and trust model
 docs/validation/              blocking checks B1–B7 and the testnet gate T: results and prepared paid steps
-docs/results/                 recorded evidence: fork runs and testnet campaigns (baseline and mainnet runs to come)
+docs/results/                 recorded evidence: fork runs, testnet campaigns, the official-route baseline and mainnet Stage 1
 deployments/                  deployed addresses per network, written by scripts/deploy/deploy.sh
 examples/basic-checkout/      a static shop page taking a Pay with the widget
 examples/imole-integration/   topping up Imole's public demo solar kit from Base
@@ -116,6 +125,23 @@ make service      # the filler/relayer/keeper on testnet (keys in .secrets/, see
 make web          # the web app at http://localhost:5173, talking to the service above
 make campaign     # the recorded testnet campaign, written to docs/results/testnet/<stamp>/
 make hooks        # enable the pre-commit secret scan
+```
+
+Further source chains get the same escrow, with the same caps, and the filler picks them up on its next deploy:
+
+```bash
+scripts/deploy/deploy-source.sh mainnet ethereum   # or arbitrum, optimism; testnet: sepolia, arbitrumSepolia, optimismSepolia
+scripts/deploy/filler-cloudflare.sh mainnet
+pnpm --filter @landfall/cli landfall send --network mainnet --source ethereum --kind arrive --amount 1
+```
+
+The reverse route has its own contracts, filler and operator key:
+
+```bash
+scripts/deploy/deploy-depart.sh testnet            # DepartEscrow on QIE, DestinationExecutor + NoNames on Base
+scripts/deploy/verify-depart.sh testnet
+scripts/deploy/filler-cloudflare.sh testnet-depart --secrets
+pnpm --filter @landfall/cli landfall send --network testnet --direction depart --kind arrive --amount 1
 ```
 
 Fork targets use public RPCs by default; override them with `BASE_RPC_URL` and `QIE_RPC_URL`. The service and CLI take comma-separated `SOURCE_RPC_URLS` and `QIE_RPC_URLS` (see `.env.example`).

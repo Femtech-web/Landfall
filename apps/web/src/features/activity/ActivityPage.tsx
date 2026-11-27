@@ -10,6 +10,7 @@ import { Badge, type Tone } from "../../ui/Badge";
 import { ButtonLink } from "../../ui/Button";
 import { Panel } from "../../ui/Panel";
 import { describe } from "../send/describe";
+import { networkOf } from "../send/useIntent";
 import styles from "./ActivityPage.module.css";
 
 const STATUS: Record<Session["status"], { tone: Tone; label: string }> = {
@@ -53,7 +54,8 @@ export function ActivityPage() {
 
       <ol className={styles.list}>
         {sessions?.map((session, i) => {
-          const d = describe(session, network);
+          const on = networkOf(session) ?? network;
+          const d = describe(session, on);
           const status = STATUS[session.status];
           return (
             <motion.li key={session.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }}>
@@ -64,7 +66,7 @@ export function ActivityPage() {
                   <span>{dateTime(session.createdAt)}</span>
                 </span>
                 <span className={styles.amount}>
-                  {usdc(session.intent.destination.amountOut)} {network.qie.token.symbol}
+                  {usdc(session.intent.destination.amountOut)} {on.qie.token.symbol}
                 </span>
                 <Badge tone={status.tone} dot>
                   {status.label}

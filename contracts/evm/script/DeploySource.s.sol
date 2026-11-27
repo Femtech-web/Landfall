@@ -6,8 +6,8 @@ import {Script} from "forge-std/Script.sol";
 import {IERC3009} from "../src/interfaces/IERC3009.sol";
 import {SourceEscrow} from "../src/source/SourceEscrow.sol";
 
-/// @notice Deploys SourceEscrow on a source chain (Base Sepolia for the sandbox, Base for mainnet) and records it in
-/// deployments/<NETWORK>/source.json. Parameters come from the environment (scripts/deploy/deploy.sh sets them).
+/// @notice Deploys SourceEscrow on a source chain and records it in deployments/<NETWORK>/<SOURCE_FILE>: source.json for
+/// Base (the default), sources/<chain>.json for the others. Parameters come from the environment (scripts/deploy/deploy.sh).
 contract DeploySource is Script {
     function run() external returns (SourceEscrow escrow) {
         address usdc = vm.envAddress("USDC");
@@ -31,6 +31,6 @@ contract DeploySource is Script {
         vm.serializeUint(o, "minClaimWindow", minClaimWindow);
         vm.serializeUint(o, "minSettlementGap", minSettlementGap);
         string memory json = vm.serializeUint(o, "maxLockDuration", maxLockDuration);
-        vm.writeJson(json, string.concat("../../deployments/", vm.envString("NETWORK"), "/source.json"));
+        vm.writeJson(json, string.concat("../../deployments/", vm.envString("NETWORK"), "/", vm.envOr("SOURCE_FILE", string("source.json"))));
     }
 }

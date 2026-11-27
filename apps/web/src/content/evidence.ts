@@ -84,14 +84,144 @@ export interface Incident {
   fix: string;
 }
 
+export interface MainnetRun {
+  title: string;
+  outcome: string;
+  tone: "sea" | "brass" | "signal";
+  detail: string;
+  txs: { label: string; chain: "base" | "ethereum" | "qie"; hash: string }[];
+}
+
+/** Every mainnet intent run on 2026-11-27 (docs/results/mainnet/2026-11-27-stage1.md). */
+export const MAINNET_RUNS: MainnetRun[] = [
+  {
+    title: "Leaving QIE: 0.5 QUSDC out to Base",
+    outcome: "Settled in 93 s",
+    tone: "sea",
+    detail: "The reverse route. The tester approved and locked on QIE, then received 0.470146 USDC and 0.00001 ETH on Base. A minute of that was a defect, fixed below.",
+    txs: [
+      { label: "lock", chain: "qie", hash: "0x8f0d14fc8eec230f81accc484b8e600d46fc5a5c9ecd0c7bea3a92a241cb9183" },
+      { label: "fill", chain: "base", hash: "0xb3236f96ecdd7705e222c143e41fa0a826df6d6c0c36d31613822501508e6c7c" },
+      { label: "claim", chain: "base", hash: "0x29486c972bc48b6e835eabefea6e312035bc17f11b7c7a0c8bfa35c257cf4bc2" },
+      { label: "redeem", chain: "qie", hash: "0xfbc7afb40332a05b148708b03605b46ac84c6e77e491631144679ed6ab555c11" },
+    ],
+  },
+  {
+    title: "From Ethereum: Arrive, 1 USDC",
+    outcome: "Settled in 36 s",
+    tone: "sea",
+    detail: "The second source chain. Signed by a wallet holding no ETH on Ethereum and no QIE; it received 0.929316 QUSDC and 0.02 QIE. The fee is higher than from Base because Ethereum's gas is.",
+    txs: [
+      { label: "lock", chain: "ethereum", hash: "0x5c5b1fc695312fbd23ce2914a927e3b95d72bcbbbbd03899d37948ccafde27e9" },
+      { label: "fill", chain: "qie", hash: "0x990e22718a9f718684e7c47c1d3add5d5a4ecddc3340ec3467fe73a3a06e2cef" },
+      { label: "claim", chain: "qie", hash: "0x08b64178252642767b95b8680f1824d1f9cca6021afdfeab8fbd0951e48728f9" },
+      { label: "redeem", chain: "ethereum", hash: "0x53938b1577286363f3aa784f4c4efd292b6f0ae8253bacfc8979206474158fb7" },
+    ],
+  },
+  {
+    title: "Arrive, 1 USDC",
+    outcome: "Settled in 25.7 s",
+    tone: "sea",
+    detail: "Signed by a wallet holding no ETH and no QIE. It received 0.962710 QUSDC and 0.02 QIE.",
+    txs: [
+      { label: "lock", chain: "base", hash: "0x9f797ec288d75f8b774684ea524f52494f5a4c6e0172c4132ba9d2920c9b76d8" },
+      { label: "fill", chain: "qie", hash: "0x1604e545ddf03d103ec8dd6f0066443439e16ff89f986834624a94e05597712b" },
+      { label: "claim", chain: "qie", hash: "0xf2008c707763a35a3d795ec60218a9ee5c81b0073f39088809b8841930565ff0" },
+      { label: "redeem", chain: "base", hash: "0x53e054fa7f3be1a45cc9dc9e98bb74669f8d0134bc93663cb37e15436d980c93" },
+    ],
+  },
+  {
+    title: "Imole's public demo solar kit, 0.2 USDC",
+    outcome: "Executed in 25.5 s",
+    tone: "sea",
+    detail: "0.191518 QUSDC paid into plan 2. The kit switched on for about 40 minutes, with the plan 35% paid: the public use Imole's README invites.",
+    txs: [
+      { label: "lock", chain: "base", hash: "0x5c0849c446a5692b731ecbe590c9328fcdc2ec032781783d2c5d512e6acd350c" },
+      { label: "fill", chain: "qie", hash: "0x9b9eb16bd3cc6f8bdee09e41719f0825cee25b3e8fefc9bf22142986d140ebd2" },
+      { label: "claim", chain: "qie", hash: "0xa6b8e91f1c2ecdd6ea308d5ad3b25d460f4f3d75d6f90d6ca2d6f803d2ad132f" },
+      { label: "redeem", chain: "base", hash: "0x6f997a4241b51130b19fd469b602838ca69a5ac429af2b2ea53a1f2c2f4c0601" },
+    ],
+  },
+  {
+    title: "Forced fallback: an action that cannot execute",
+    outcome: "Delivered to the payer in 25.8 s",
+    tone: "brass",
+    detail: "An Imole plan that does not exist. The adapter's preview said no, the payer had accepted delivery, and 0.191474 QUSDC reached them. No call reached Imole.",
+    txs: [
+      { label: "fill", chain: "qie", hash: "0x12a07600e004c645db927ef83b5ca7318e88ae552a456d68cf8ee75f6fd47e65" },
+      { label: "claim", chain: "qie", hash: "0xc710d572ce08c97408db8a4855f58534945cf3e9806f7eef54efdd93e504b5be" },
+    ],
+  },
+  {
+    title: "Declined preview: the payer refuses",
+    outcome: "Unwound: both legs refunded",
+    tone: "brass",
+    detail: "The browser saw the action would fail and never revealed. The fill was refunded 5 s after its deadline, then the lock 8 s after its own: 0.197804 USDC back.",
+    txs: [
+      { label: "fill refund", chain: "qie", hash: "0x87c5fd097782540d8516e8eb119e00dacf9aa9156e9cc9f8cbd9ce7bd3e41737" },
+      { label: "lock refund", chain: "base", hash: "0xf4d059720596bc0498eef933af6b95c6b0d0bf02fb58fbcfbcf86b9b59ac2093" },
+    ],
+  },
+  {
+    title: "Arrive to someone else: Sureword's client, 0.4 USDC",
+    outcome: "Settled in 19.5 s",
+    tone: "sea",
+    detail: "The recipient got 0.380471 QUSDC and the 0.02 QIE for gas. Sending the gas to the recipient was a fix found by building Sureword.",
+    txs: [
+      { label: "lock", chain: "base", hash: "0x470375be095686b05b84b1fa9f2216a999b1400009ba13862fe2018c9194d053" },
+      { label: "claim", chain: "qie", hash: "0x46bfd837092bb77ea73e4757646dc040e03c6db7084777a61a0c789f60a032e4" },
+    ],
+  },
+  {
+    title: "The first intent: never filled",
+    outcome: "Refunded 6 s after expiry",
+    tone: "signal",
+    detail: "The allowance incident below. Nothing was filled, so nothing was revealed, and the keeper refunded 0.997726 USDC to the depositor.",
+    txs: [
+      { label: "lock", chain: "base", hash: "0x901296ebe427525233d413d44cd793ff492d7f39acd1f71ad5c1f1872e521621" },
+      { label: "refund", chain: "base", hash: "0xf5de8375ecd6071a173e78fbb53d06e33b87c9cf921b0b2bf5707bae44790017" },
+    ],
+  },
+];
+
 /** Defects that only live conditions exposed. Each was fixed with a test that fails without the fix. */
 export const INCIDENTS: Incident[] = [
+  {
+    found: "Leaving QIE, mainnet",
+    label: "mainnet",
+    problem: "The keeper read every new destination block in full, looking for leaked claims, while holding the engine's lock. Cheap on QIE, slow on Base: acceptance of the first mainnet departure waited about a minute.",
+    fix: "Blocks are read only once a claim key behind an unsettled fill has sent a transaction. The test asserts no whole-block reads when nothing leaked.",
+  },
+  {
+    found: "Leaving QIE, mainnet ledger",
+    label: "mainnet",
+    problem: "The reverse-route filler's Base client lacked viem's OP-stack formatter, so a receipt's L1 fee stayed a hex string and the mainnet books failed to load.",
+    fix: "Base uses viem's own definition, L1 fees are coerced when recorded, stored records are repaired, and the test proxy now reports L1 fees as Base does.",
+  },
+  {
+    found: "Leaving QIE, testnet",
+    label: "testnet",
+    problem: "On the reverse route the filler's source chain is QIE, and its source writes lacked the eth_fillTransaction guard its QIE destination writes had. The first redemption ran out of gas, 37 times, at testnet gas prices. The secret was already public and the lock was the filler's to redeem, so no funds were at risk.",
+    fix: "Source writes on QIE get the guard, 1.3× headroom and legacy type. The departure test runs through the quirk proxy and fails without the fix.",
+  },
   {
     found: "First mainnet intent",
     label: "mainnet",
     problem:
-      "The filler had never approved the new mainnet executor to pull its QUSDC (on testnet it had been approved by hand), so the first fill failed. The depositor's 1 USDC stayed locked, the secret was never revealed, and the lock refunds on Base after expiry.",
+      "The filler had never approved the new mainnet executor to pull its QUSDC (on testnet it had been approved by hand), so the first fill failed. The depositor's 1 USDC stayed locked, the secret was never revealed, and the keeper refunded it 6 s after expiry.",
     fix: "The engine approves the executor itself before a fill when the allowance is short, /v1/health reports it, and a test starts from zero allowance.",
+  },
+  {
+    found: "Mainnet ledger",
+    label: "mainnet",
+    problem: "QIE mainnet receipts leave out effectiveGasPrice for legacy transactions, so the filler stored no gas price and its books failed to load.",
+    fix: "The engine falls back to the transaction's own gas price and repairs older records; an RPC proxy now emulates QIE's receipts in the tests.",
+  },
+  {
+    found: "Building Sureword on the public widget",
+    label: "mainnet",
+    problem: "An Arrive to someone else sent its QIE for gas back to the sender, so the recipient, who needed it, got none.",
+    fix: "The SDK sends an Arrive's gas to its recipient by default. Confirmed on testnet, then on mainnet (0.02 QIE to Sureword's client).",
   },
   {
     found: "Mainnet official route",
