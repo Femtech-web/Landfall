@@ -223,6 +223,12 @@ export const MAINNET_RUNS: MainnetRun[] = [
 /** Defects that only live conditions exposed. Each was fixed with a test that fails without the fix. */
 export const INCIDENTS: Incident[] = [
   {
+    found: "Hosted fillers",
+    label: "mainnet",
+    problem: "Public RPC providers behind Cloudflare throttled the hosted fillers' shared zone: four fillers ticking every 3 s even when idle, endpoint-ranking pings and retries on every 429. The mainnet filler's reads timed out and it leaked timers until Cloudflare refused more, so quotes stalled for several hours overnight. No intent was open; no funds were at risk.",
+    fix: "Fillers tick every 3 s only while an intent is open (30 s idle, woken at once by a new intent), never retry a rate-limited endpoint, mix providers per chain, cache health for 15 s and bound every read. Health now reports the build and every read's timing.",
+  },
+  {
     found: "Mainnet quotes",
     label: "mainnet",
     problem: "A change to keep health checks fast let a market-price refresh run on after the request that started it had answered. Cloudflare cancels such a request's I/O, so the refresh never settled, and from then on every quote and health check waited on it. The first QIE ID payment failed at the quote, before anything was signed.",

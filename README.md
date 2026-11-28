@@ -1,186 +1,313 @@
+<div align="center">
+
+<img src="apps/web/public/favicon.svg" width="72" height="72" alt="Landfall logo" />
+
 # Landfall
 
-**One signature with USDC on another network completes an action on QIE.**
+**USDC from Base, Ethereum, Arbitrum or OP Mainnet, done on QIE, in one signature.** No bridge, no gas token to find first.
 
-QIE is building the infrastructure of digital trust. Today, reaching it is the hard part:
-- QUSDC can only be minted from Ethereum, through QIE's own bridge.
-- No third-party bridge or intent network supports QIE (chain 1990).
-- Every QUSDC transaction needs native QIE gas, which trades a few hundred dollars a day.
+### Your money arrives on QIE before anyone is paid for moving it.
+**The filler is repaid only with a secret your browser reveals after your delivery is on QIE.**
 
-Landfall takes a user from USDC they already hold to a completed QIE action, with **no native gas required from them** and no network switching:
-- **Arrive:** receive QUSDC plus a small amount of QIE gas.
-- **Pay:** pay a QIE ID such as `bola.qie` directly from another network.
-- **Actions:** complete an action in a QIE application, such as paying an [Imole](https://github.com/Onegeex/IMOLE) solar installment.
+[Live app](https://landfall-nu.vercel.app) · [12-minute guided tour](https://landfall-nu.vercel.app/tour) · [Every mainnet receipt](https://landfall-nu.vercel.app/transparency) · [Widget on npm](https://www.npmjs.com/package/@uselandfall/widget) · [Docs](https://landfall-nu.vercel.app/docs)
 
-We didn't invent cross-chain swaps. We measured a QIE adoption bottleneck and built an independently verifiable route through it.
+[![CI](https://github.com/Femtech-web/Landfall/actions/workflows/ci.yml/badge.svg)](https://github.com/Femtech-web/Landfall/actions/workflows/ci.yml)
+[![Live check](https://github.com/Femtech-web/Landfall/actions/workflows/live-check.yml/badge.svg)](https://github.com/Femtech-web/Landfall/actions/workflows/live-check.yml)
+[![npm](https://img.shields.io/npm/v/@uselandfall/widget?label=%40uselandfall%2Fwidget&color=b9f26a)](https://www.npmjs.com/package/@uselandfall/widget)
+[![License: MIT](https://img.shields.io/badge/license-MIT-b9f26a)](LICENSE)
+![Tests](https://img.shields.io/badge/tests-235%20passing-b9f26a)
+![Mainnet](https://img.shields.io/badge/mainnet-11%20intents%20·%205%20chains-4fe3d2)
+![Contracts](https://img.shields.io/badge/contracts-no%20owner%20·%20no%20upgrade-4fe3d2)
+![QIE](https://img.shields.io/badge/QIE-QUSDC%20·%20QIE%20ID%20·%20gas%20·%20Imole-4fe3d2)
 
-## Where it fits
+**QIE Hackathon 3.0 track:** DeFi & Financial Infrastructure
 
-| | Role | Here |
+</div>
+
+QIE is building the identity layer of Web3: one payment name for all your crypto, KYC done once in QIE Wallet, QUSDC as its dollar, and real applications on top. Every one of those starts from the same assumption: **the user's money is already on QIE.**
+
+We measured what it takes to get it there, on mainnet, with real money
+([the official route](docs/results/baseline/2026-11-27-official-route.md)):
+- **Seven transactions on three chains:** Base, Ethereum and QIE.
+- **Three gas tokens and two exchange accounts.** QIE isn't on Bybit, and MEXC held withdrawals for 24 hours ([how we got QIE gas](docs/results/baseline/2026-11-27-getting-qie-gas.md)).
+- **About 26 minutes:** 20 of them waiting for Circle's attestation and almost 5 for QIE's bridge operator.
+
+No third-party bridge or intent network serves QIE today.
+
+**Landfall makes it one signature and about half a minute, without asking the user to trust the party that moves the money.**
+
+1. **You sign one USDC authorization** (EIP-3009) on Base, Ethereum, Arbitrum or OP Mainnet. It is not an approval, and it needs no ETH: a relayer submits it and pays the gas. Its nonce is the hash of the whole intent, so the signature covers every field.
+2. **The USDC is locked in an escrow with no owner**, under a hashlock whose secret exists only in your browser.
+3. **A filler delivers on QIE first.** It sends QUSDC, QIE for your first transactions' gas, and gas for a one-time claim key your browser generated.
+4. **Your browser reveals the secret only inside its own claim**, and only after every QIE endpoint shows a matching fill. The claim either executes what you asked or delivers the QUSDC to you:
+   - **Arrive:** the QUSDC lands at your address.
+   - **Pay:** it pays a QIE ID.
+   - **Actions:** it completes a call into a QIE app.
+
+   The filler is repaid on the source chain with that secret and nothing else. If anything stalls before the reveal, anyone can refund you; no Landfall service is needed.
+
+The rule that protects the depositor is one pure function ([`packages/sdk/src/decide.ts`](packages/sdk/src/decide.ts)); everything else follows from it:
+
+```ts
+// The source is locked and the secret has not been revealed.
+if (view.destination === "none") {
+  if (view.qieTime > Number(t.fillDeadline)) return refundOrWait(view, srcExpiry, "no fill before the fill deadline");
+  return { action: "wait", reason: "waiting for the filler" };
+}
+if (view.qieTime > dstExpiry - revealMargin) {
+  return refundOrWait(view, srcExpiry, "too close to the claim deadline to reveal safely");
+}
+if (!view.preview) return { action: "wait", reason: "no settlement preview yet" };
+if (view.preview.outcome !== "executed" && !session.acceptFallback) {
+  return refundOrWait(view, srcExpiry, `the action would not execute (${view.preview.outcome}); declined`);
+}
+return { action: "reveal" }; // only now does the secret leave the browser, inside the claim itself
+```
+
+It runs on mainnet today, capped at 2 USDC per intent and 50 USDC open until an independent security review:
+- **Arrive** from Base settled in **25.7 s**, signed by a wallet holding no ETH and no QIE. From Arbitrum it took **13.7 s**, and from OP Mainnet the fee was **1.4%**, gas included.
+- **A payment to `raynd15003.qie`**, a free QIE ID claimed in QIE Wallet, settled in **20.8 s**.
+- **An installment on Imole's public demo solar kit**, paid from Base, switched the kit on.
+- **The same route back out:** QUSDC on QIE became USDC on Base.
+- **The first mainnet intent failed.** A setup mistake meant no fill, so the browser never revealed, and the money came back by itself.
+- **The filler's own books are public, and positive.**
+
+## For judges
+
+**Check every mainnet claim in one command**, from a clone, with Node 20+ and nothing to install, no account and no key:
+
+```bash
+node scripts/check-live.mjs
+```
+
+It reads Base, Ethereum, Arbitrum, OP Mainnet, QIE and the live services, and prints one line per claim, each `PASS` with what it read. The claims:
+- every escrow carries the Stage 1 caps over the right token;
+- no contract has an owner or an upgrade path;
+- every transaction of every recorded mainnet intent succeeded (36 of them);
+- the QIE ID payment and the departure delivered exactly the promised amounts;
+- the QIE ID still resolves to the address that was paid;
+- exposure is inside the caps;
+- the four fillers are up and their books are positive;
+- the site, the widget and the npm package are live.
+
+A [workflow](.github/workflows/live-check.yml) runs it every six hours: that is the *Live check* badge above.
+
+**Five minutes, no wallet:**
+1. **[Transparency](https://landfall-nu.vercel.app/transparency):** every mainnet intent with its explorer links, the official-route baseline, the filler's live ledger, and every defect that live conditions exposed, with its fix.
+2. **[Recover](https://landfall-nu.vercel.app/recover):** paste any address and see its recent locks and their status, read straight from the chains. This needs no Landfall server.
+3. **[The guided tour](https://landfall-nu.vercel.app/tour):** twelve minutes on testnet with test USDC from Circle's faucet. Arrive, pay a QIE ID, complete an app action, watch one refuse, leave QIE, then try to lose the money.
+
+## Proven on mainnet
+
+Every hash, fee and balance change is in [`docs/results/mainnet/2026-11-27-stage1.md`](docs/results/mainnet/2026-11-27-stage1.md).
+
+| # | What | Result |
 |---|---|---|
-| **QIE** | Digital trust infrastructure: QUSDC, QIE IDs, a fast EVM chain | Where every intent completes |
-| **Landfall** | **Access.** It makes QIE reachable from USDC people already hold elsewhere, with no bridge, no exchange and no QIE gas | This repository: contracts, SDK, filler, web app, widget |
-| **Sureword** | Financially accountable commerce on QIE: backed promises with records nobody can edit | [`examples/sureword`](examples/sureword/README.md): a reference application built on Landfall's public widget. It is live at [sureword-neon.vercel.app](https://sureword-neon.vercel.app), on QIE mainnet with a 20 QUSDC cap. It is not part of this submission |
-| **Imole** | Real-world energy payments: pay-as-you-go solar kits on QIE | An independent project, reached through `ImoleAdapter` and [`examples/imole-integration`](examples/imole-integration/README.md). This is not a partnership |
+| 1 | Arrive, 1 USDC from Base (the first intent) | **No fill: refunded** 6 s after expiry; the secret was never revealed |
+| 2 | Arrive, 1 USDC from Base | **Settled in 25.7 s**: 0.962710 QUSDC and 0.02 QIE |
+| 3 | Imole's public demo solar kit, 0.2 USDC | **Executed in 25.5 s**; the kit switched on |
+| 4 | An Imole plan that does not exist, fallback accepted | **Delivered to the payer in 25.8 s**; Imole untouched |
+| 5 | The same plan, fallback declined | **Unwound**: both legs refunded |
+| – | Arrive for Sureword's client, through the public widget | **Settled in 19.5 s** |
+| 6 | Arrive, 1 USDC **from Ethereum** | **Settled in 36 s** (fee 7.1%: Ethereum gas) |
+| 7 | **Leaving QIE**: 0.5 QUSDC → USDC on Base | **Settled**: 0.470146 USDC and 0.00001 ETH |
+| 8 | **Pay a QIE ID**: 0.2 USDC to `raynd15003.qie` | **Settled in 20.8 s** |
+| 9 | Arrive, 0.5 USDC **from Arbitrum** | **Settled in 13.7 s** |
+| 10 | Arrive, 0.5 USDC **from OP Mainnet** | **Settled in 27.4 s**, fee 1.4% |
 
-## Integrate
+**The filler's books**, from its receipts at actual gas prices ([`/v1/economics`](https://landfall-filler-mainnet.truly-learning-app.workers.dev/v1/economics), method in [`docs/economics`](docs/economics/README.md)):
+- After the ten forward intents: **+0.082598 USDC before rebalancing, +0.050386 after the reserve.**
+- The departure netted +0.002297.
+- Every fee is itemized, and every line is a cost someone pays. Nothing is subsidized.
 
-The widget is one element in plain HTML, and a component in React, Next.js, Vue and Angular, published on npm as [`@uselandfall/widget`](https://www.npmjs.com/package/@uselandfall/widget) ([source](packages/widget/README.md)):
+## Try it
+
+- **Without real money:** the [testnet sandbox](https://landfall-nu.vercel.app/tour) (Base Sepolia → QIE testnet, and back). The QIE ID registries, QUSDC and apps there are testnet stand-ins, labelled as such.
+- **With real USDC:** [landfall-nu.vercel.app/app](https://landfall-nu.vercel.app/app), switched to Mainnet. One signature from Base, Ethereum, Arbitrum or OP Mainnet; or **From QIE** to leave.
+- **From a terminal:**
+
+  ```bash
+  pnpm --filter @landfall/cli landfall send --network testnet --kind arrive --amount 1
+  pnpm --filter @landfall/cli landfall send --network testnet --kind pay --name bola.qie --amount 1
+  pnpm --filter @landfall/cli landfall send --network testnet --direction depart --kind arrive --amount 1
+  ```
+
+- **In your app:** see [For QIE builders](#for-qie-builders).
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Your browser
+    participant S as SourceEscrow (Base, Ethereum, Arbitrum, OP)
+    participant F as Filler (relayer, keeper)
+    participant E as DestinationExecutor (QIE)
+    B->>F: intent + one USDC authorization (nonce = intent hash)
+    F->>S: lock the USDC under hashlock h = sha256(s)
+    F->>E: fill: QUSDC, QIE for gas, gas for B's one-time claim key
+    B->>E: read the fill on every QIE endpoint, preview the outcome
+    B->>E: claim(intent, s): execute, or deliver to you
+    F->>S: redeem the USDC with the now-public s
+    Note over S,E: No fill, or a declined preview: s is never revealed and anyone refunds the lock after expiry
+```
+
+- **Execute or deliver.** Once the secret is public, the filler can collect on the source chain, so settlement on QIE can no longer refund you there. It therefore guarantees one of two outcomes: the action runs, or the QUSDC is delivered to you. Before revealing, your browser asks the executor for a `preview` of the outcome, which needs no secret; if you did not accept delivery and the action would fail, the browser never reveals, and both legs unwind into refunds.
+- **QIE IDs** are resolved on chain in the executor (`QieNames`), from QIE's free-ID and paid-ID registries. The client resolves the name on every endpoint before you sign and binds the address into what you sign. If the name is re-pointed before settlement, the new address is never paid.
+- **Leaving QIE.** QUSDC has neither EIP-3009 nor a permit. The depositor therefore approves exactly the amount and locks it in `DepartEscrow` on QIE, two transactions; the same `DestinationExecutor` delivers USDC on Base. Everything after the lock is unchanged.
+- **Recovery without us.** Every intent has a recovery file. With it, any device can finish or unwind the intent through the CLI or this site. Without it, a lock can still be found by depositor address and refunded by anyone after expiry, for a capped tip.
+
+The full model, guarantee by guarantee, is in [`docs/security/settlement-guarantees.md`](docs/security/settlement-guarantees.md).
+
+## What it uses on QIE
+
+| QIE component | How Landfall uses it |
+|---|---|
+| **QUSDC** | The settlement asset: delivered on arrival, paid into names and apps, locked to leave |
+| **QIE ID** | Pay any `.qie` name, from the free-ID and paid-ID registries, resolved and re-checked on chain at settlement |
+| **QIE gas** | Delivered with an Arrive, so a new user's first QIE transaction just works |
+| **QIE applications** | Called through allowlisted adapters: [Imole](https://github.com/Onegeex/IMOLE)'s pay-as-you-go solar plans on mainnet (`ImoleAdapter`; an independent project, not a partnership) |
+| **QIE Wallet** | Any wallet works. The mainnet QIE ID payment went to a free ID claimed in QIE Wallet |
+
+## For QIE builders
+
+**The widget** is one element in plain HTML and a component in React, Next.js, Vue and Angular, published on npm as [`@uselandfall/widget`](https://www.npmjs.com/package/@uselandfall/widget) ([source](packages/widget/README.md)):
+
+```bash
+npm install @uselandfall/widget
+```
 
 ```tsx
 import { LandfallPay } from "@uselandfall/widget/react";
 
-<LandfallPay network="mainnet" kind="pay" name="shop.qie" amount="25" lock onStatus={(s) => s.phase === "landed" && checkOrderOnQie(s.id)} />
+<LandfallPay network="mainnet" kind="pay" name="shop.qie" amount="25" source="arbitrum" lock
+  onStatus={(s) => s.phase === "landed" && checkOrderOnQie(s.id)} />;
 ```
 
-The [widget guide](https://landfall-nu.vercel.app/docs/widget) shows every framework side by side. The examples range from a static shop page ([`examples/basic-checkout`](examples/basic-checkout/README.md)) to a full application ([`examples/sureword`](examples/sureword/README.md)).
+Arrive and Pay need nothing deployed on your side. An app that wants the payment to call its own contract writes a small adapter. The [integration guide](https://landfall-nu.vercel.app/docs/integrations) shows the interface, how to fork-test it against your live contracts, and how an adapter ships with the next executor version.
 
-> **Status (2026-11-27):** live on testnet; mainnet Stage 1 contracts deployed. Each result is labelled by where it was measured:
-> - **Fork:** the contracts pass 20/20 against Circle's real USDC on a Base fork, and 31/31 against QUSDC, QIE ID and Imole on a QIE mainnet fork.
-> - **Testnet:** Base Sepolia → QIE testnet runs the full system: contracts, the filler/relayer/keeper service, the SDK and the web app. Campaign `2026-11-27T0834Z` passed 10/10 scenarios with every transaction recorded, unwinds included. Defects that only live networks exposed are listed with their fixes in [`docs/validation`](docs/validation/README.md#t-testnet-rehearsal-gate-before-real-money).
-> - **Mainnet:** Stage 1 was deployed 2026-11-27, after both fork suites passed again at that day's blocks. Measured the same day (every hash, fee and balance change is in [`docs/results/mainnet`](docs/results/mainnet/2026-11-27-stage1.md)):
->   - **Arrive** from USDC on Base settled in **25.7 s**, signed by a wallet holding no ETH and no QIE.
->   - **Pay a QIE ID:** 0.2 USDC from Base to `raynd15003.qie`, a free ID claimed in QIE Wallet, settled in **20.8 s**.
->   - **Arrive from USDC on Ethereum** settled in **36 s**, through the same filler. The fee was 7.1% of 1 USDC, almost all of it Ethereum gas.
->   - **Arrive from Arbitrum** (0.5 USDC) settled in **13.7 s**; **from OP Mainnet** in **27.4 s**, with a 1.4% fee, gas included.
->   - **A payment into Imole's public demo solar kit** settled in **25.5 s**.
->   - **A failing action was delivered to the fallback**, and **a declined preview unwound**: the fill was refunded 5 s after its deadline.
->   - The filler's ledger values every receipt at the price actually paid.
->   - Two incidents were found live; both are fixed and written up.
-> - **Leaving QIE (reverse route):** QUSDC on QIE out to USDC on Base, live on mainnet with the same caps. It uses the same intent and hashlock, with a `DepartEscrow` on QIE: QUSDC has no EIP-3009, so the depositor approves and locks it with two QIE transactions.
->   - The `DepartEscrow` fork suite (B8) passed 4/4 against the real QUSDC before deployment.
->   - On testnet, from the CLI and the web app, a departure settled 19 s after the approval.
->   - On mainnet, 0.5 QUSDC settled as 0.470146 USDC plus ETH for gas, in 93 s. That time includes a minute lost to a defect, since fixed.
->   - Three live defects are written up with their fixes in [`docs/results/testnet/2026-11-27-depart`](docs/results/testnet/2026-11-27-depart/README.md) and [`docs/results/mainnet`](docs/results/mainnet/2026-11-27-stage1.md).
-> - **Source chains:** Base, Ethereum, Arbitrum and OP Mainnet are live on mainnet, each with the same escrow, the same caps and a real intent settled from it. A further chain with Circle's USDC needs one script (`scripts/deploy/deploy-source.sh`) and a proven run before the app offers it.
+**Built on it, as an outside developer would:**
+- **[Sureword](examples/sureword/README.md)** ([live](https://sureword-neon.vercel.app)): backed commercial promises on QIE. It is a full application, with its own contracts, app, tests and mainnet evidence, that uses only the public widget. Building it found and fixed a real defect: gas for someone else's Arrive now goes to the recipient. It is a reference application, not part of this submission.
+- **[A static checkout page](examples/basic-checkout/README.md)** and **[an Imole top-up page](examples/imole-integration/README.md)**: plain HTML, verified on QIE through its public RPC.
 
-## How it works
+**The SDK** (`packages/sdk`) is the depositor's side: prepare, authorize, track, reveal (through `decide.ts`), retry and recover. The site, the widget and the CLI all use it.
 
-1. The user signs one EIP-3009 `ReceiveWithAuthorization` for USDC. Its nonce is the hash of the whole intent (route, amounts, fees, recipient, action, deadlines, hashlock), so changing any field invalidates the signature.
-2. `SourceEscrow` (Base) pulls the USDC under a hash time-lock.
-3. The filler escrows QUSDC in `DestinationExecutor` (QIE). In the same transaction it funds a claim key generated in the user's browser.
-4. The browser verifies the fill on QIE, previews the outcome, and reveals the secret in its own claim. **Settlement is "execute or deliver":** the action runs, or the QUSDC reaches the user's fallback address. A failed action can never leave the user with nothing after the secret is public.
-5. The filler redeems the USDC on Base with the revealed secret. If anything stalls, anyone can trigger refunds on both chains; none of Landfall's services are required.
+## Checked and attacked
 
-Landfall is trust-minimized against the filler and its own services. It is **not** trustless, and it doesn't remove QUSDC's custody risk. The exact conditions are in [`docs/security/settlement-guarantees.md`](docs/security/settlement-guarantees.md).
+- **Against real mainnet state, before any money:**
+  - B1: 20/20 against Circle's FiatToken on a Base fork.
+  - B4: 31/31 against QUSDC, both QIE ID registries and a live Imole plan on a QIE fork. Hostile adapters are included: reverting, gas-burning, return-bombing, reentrant and greedy.
+  - B8: 4/4, `DepartEscrow` against the real QUSDC.
+
+  All were pinned and recorded in [`docs/results/fork-validation`](docs/results/fork-validation).
+- **Offline contract suites: 42.** These cover fuzzed properties, cross-chain adversarial scenarios mapped to the guarantees, stateful invariants (conservation, terminality, settlement never pays the filler) and golden vectors that every TypeScript package is checked against byte for byte.
+- **The client under hostile infrastructure.** The SDK's lifecycle tests run behind RPC proxies that go down, swallow transactions, lie about state, or reproduce QIE's gas quirks.
+- **Ten testnet scenarios, recorded with every transaction**, unwinds included ([campaign](docs/results/testnet/2026-11-27T1122Z/README.md)).
+- **Eighteen defects that only live conditions exposed, each fixed with a test that fails without the fix.** The list is on the [Transparency page](https://landfall-nu.vercel.app/transparency) and in [`docs/validation`](docs/validation/README.md). Examples:
+  - QIE's `eth_fillTransaction` returns intrinsic gas only.
+  - QIE's receipts omit `effectiveGasPrice`.
+  - The first mainnet fill never happened.
+  - Public RPC providers throttled the hosted fillers.
+- **No secret in the repository.** Keys live in a git-ignored `.secrets/`. A gitleaks pre-commit hook and a CI secret scan of the full history enforce it.
+
+## What you still trust
+
+Landfall is trust-minimized against the filler and against its own services. It is **not** trustless, and it does not remove QUSDC's custody risk. You still rely on:
+- **QIE**, to include your claim within its window. Your browser and a keeper both retry, and a reveal is never attempted within five minutes of the deadline.
+- **The endpoints your browser reads.** QIE Foundation operates QIE's only public EVM RPC endpoints. The client requires every endpoint to agree before revealing.
+- **The issuers.** Circle for USDC. For QUSDC, two externally owned accounts control QIE's bridge and minting, which is disclosed in full in [`docs/security`](docs/security/settlement-guarantees.md).
+- **Unaudited contracts, capped.** Nothing here is audited. The caps are immutable in the contracts.
+
+## Run it from source
+
+```bash
+make build        # compile the contracts (Foundry, solc 0.8.28, evm_version shanghai: QIE rejects Cancun opcodes)
+make test         # offline contract suites: fuzz, scenarios, invariants, golden vectors
+make ts-test      # every TypeScript package
+make validate     # the fork suites pinned to recent blocks, recorded under docs/results/fork-validation/
+make web          # the site at http://localhost:5173
+make hooks        # the pre-commit secret scan
+node scripts/check-live.mjs   # every mainnet claim, read live
+```
+
+| Suite | Tests |
+|---|---:|
+| Contracts, offline: fuzz, scenarios, invariants, golden vectors | 42 |
+| Contracts on mainnet forks: B1 Base, B4 QIE, B8 leaving QIE | 55 |
+| Protocol: intent schema, ids, typed data (golden vectors) | 18 |
+| SDK: the client lifecycle behind hostile RPC proxies | 41 |
+| Filler, relayer and keeper, on local chains | 64 |
+| Widget: HTML element, React, Vue, Angular | 15 |
+
+It requires Foundry, Node 22 and pnpm. More commands, including deploying an escrow on a further chain, the reverse route, the filler on Cloudflare and the mainnet operations, are in [`docs/operations.md`](docs/operations.md).
+
+## Deployment
+
+**Mainnet (Stage 1):** 2 USDC per intent and 50 USDC open, immutable.
+
+| Chain | Contract | Address |
+|---|---|---|
+| Base (8453) | `SourceEscrow` | [`0x35Ce2E5d44261Acd8be74d4F91775B545DE8461F`](https://base.blockscout.com/address/0x35Ce2E5d44261Acd8be74d4F91775B545DE8461F) |
+| Ethereum (1) | `SourceEscrow` | [`0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716`](https://eth.blockscout.com/address/0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716) |
+| Arbitrum One (42161) | `SourceEscrow` | [`0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716`](https://arbitrum.blockscout.com/address/0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716) |
+| OP Mainnet (10) | `SourceEscrow` | [`0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716`](https://optimism.blockscout.com/address/0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716) |
+| QIE (1990) | `DestinationExecutor` | [`0x814b14BAdE84d283f6c22677Ad424f581fb92940`](https://mainnet.qie.digital/address/0x814b14BAdE84d283f6c22677Ad424f581fb92940) |
+| QIE (1990) | `ImoleAdapter` | [`0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716`](https://mainnet.qie.digital/address/0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716) |
+| QIE (1990) | `DepartEscrow` (leaving QIE) | [`0x13cE00418DEF056B4f9564E6Dc6Bb2fB34476483`](https://mainnet.qie.digital/address/0x13cE00418DEF056B4f9564E6Dc6Bb2fB34476483) |
+| Base (8453) | `DestinationExecutor` (leaving QIE) | [`0x13cE00418DEF056B4f9564E6Dc6Bb2fB34476483`](https://base.blockscout.com/address/0x13cE00418DEF056B4f9564E6Dc6Bb2fB34476483) |
+
+Every contract is source-verified on Sourcify or the QIE explorer. Deployers reuse nonces across chains, so addresses coincide on *different* chains: always read an address together with its chain. Testnet addresses and Sureword's are in [`deployments/`](deployments/).
+
+The hosted services are a filler, relayer and keeper per network and direction, each a Cloudflare Durable Object:
+- [mainnet](https://landfall-filler-mainnet.truly-learning-app.workers.dev/v1/health);
+- [mainnet, leaving QIE](https://landfall-filler-mainnet-depart.truly-learning-app.workers.dev/v1/health);
+- [testnet](https://landfall-filler-testnet.truly-learning-app.workers.dev/v1/health);
+- [testnet, leaving QIE](https://landfall-filler-testnet-depart.truly-learning-app.workers.dev/v1/health).
+
+## Limits
+
+1. **Unaudited and capped.** 2 USDC per intent, 50 USDC open, immutable, until an independent review.
+2. **One filler today, ours.** It can delay you but never take your money: no fill means no reveal, and the lock refunds. Anyone could run another filler with the same code, but intents name the filler they accept.
+3. **Small payments pay more in percent.** Gas to lock and redeem is a fixed cost per intent: 1.4% from OP at 0.5 USDC, about 4–5% from Base or Arbitrum at 0.2–0.5 USDC, and 7% from Ethereum at 1 USDC.
+4. **Leaving QIE is Arrive only, to Base,** and takes two QIE transactions, because QUSDC has no signature-based transfer.
+5. **QUSDC's custody is QIE's.** Landfall's hash time-lock cannot change who controls QIE's bridge.
+6. **Public RPC endpoints.** The hosted fillers read through public providers, which rate-limit. Reads fall back across providers, and no money waits on them: a stalled filler means no fill, then a refund.
+
+## Roadmap
+
+| When | What |
+|---|---|
+| Next | **An independent review, then higher caps.** The caps are immutable, so higher limits mean a new deployment, made only after review. |
+| Next | **More QIE applications through adapters,** each fork-tested against the app's live contracts and shipped with the next executor version. |
+| Then | **More fillers,** so intents can name any of several, and a public quote board between them. |
+| Then | **Leaving QIE to every source chain,** not only Base, and Pay to a name on the way out. |
+| Later | **Batch rebalancing through QIE's official route,** timed to cheap Ethereum gas: the filler already prices it ([`docs/economics`](docs/economics/README.md)). |
+
+## Hackathon
+
+- **Track:** DeFi & Financial Infrastructure: payments and remittance rails that move real value on chain. Landfall is also developer infrastructure: an npm widget, an SDK and an adapter interface for QIE apps.
+- **On QIE, mainnet:** QUSDC, QIE IDs (both registries), QIE gas delivery and an independent QIE app (Imole), with 11 settled or refunded mainnet intents. Every one is checkable from the chain with `node scripts/check-live.mjs`.
+- **Built during the hackathon:** every commit is from 2026-11-27 on; the build window ran 2026-08-01 to 11-30.
+- **AI-assisted:** written with Claude Code. The design, the scope and every decision on what to deploy and spend were the author's.
+- **Libraries and tools:** Solidity 0.8.28 with Foundry, forge-std and OpenZeppelin Contracts; TypeScript with viem, Hono and Vitest; React 19, React Router, Motion and Vite for the site; Cloudflare Workers and Durable Objects for the hosted fillers; Circle's CCTP, used only to move the test wallets' own USDC between chains.
+- **Business model:** every intent's fee covers its real network costs plus a small margin (at least 0.002 USDC), and the filler's books are public. Merchants and apps integrate for free.
 
 ## Repository
 
-```
-contracts/evm/                Foundry (solc 0.8.28, evm_version shanghai: QIE rejects Cancun opcodes)
-  src/intent/                 Intent schema, id, window ordering
-  src/source/SourceEscrow.sol            Base, Ethereum, Arbitrum, OP Mainnet: 3009 pull + hash time-lock
-  src/source/DepartEscrow.sol            QIE, for leaving QIE: the depositor's own lock + the same hash time-lock
-  src/destination/DestinationExecutor.sol QIE: fill, execute-or-deliver settlement, refunds
-  src/destination/QieNames.sol           on-chain QIE ID resolution
-  src/destination/NoNames.sol            resolves nothing: the executor on Base for the reverse route
-  src/adapters/ImoleAdapter.sol          pay an Imole PAYG plan
-  src/testnet/                TESTNET ONLY stand-ins: tQUSDC, QIE ID registries, a merchant and a refusing app
-  test/unit/                  offline fuzz properties and golden-vector generation
-  test/scenario/              cross-chain adversarial scenarios, mapped to the settlement guarantees
-  test/invariant/             stateful invariants (conservation, terminality, settlement never pays the filler)
-  test/fork/base/             B1: against Circle's real FiatToken v2.2 on Base
-  test/fork/qie/              B4: against QUSDC, QIE ID and Imole on QIE mainnet
-packages/protocol/            intent schema, ids, secrets, 3009 typed data, chains and RPC lists (byte-identical to the contracts)
-packages/sdk/                 the depositor's client: prepare, sign, track, the reveal rules (decide.ts), recovery files
-packages/testkit/             local chains and misbehaving RPC proxies (down, blackhole, lie, QIE gas quirks)
-packages/widget/              @uselandfall/widget: the widget for plain HTML, React/Next.js, Vue and Angular
-services/filler/              filler + relayer + keeper: quotes, locks, fills, redeems, refunds, resubmits leaked claims
-apps/cli/                     recovery kit (resume, recover, locks, refund) and the recorded testnet campaign
-apps/web/                     web app: send, track, recover, evidence center, judge walkthrough, docs, /embed + widget
-fixtures/golden/              contract-generated vectors that every TypeScript package is tested against
-docs/security/                settlement guarantees and trust model
-docs/validation/              blocking checks B1–B7 and the testnet gate T: results and prepared paid steps
-docs/results/                 recorded evidence: fork runs, testnet campaigns, the official-route baseline and mainnet Stage 1
-deployments/                  deployed addresses per network, written by scripts/deploy/deploy.sh
-examples/basic-checkout/      a static shop page taking a Pay with the widget
-examples/imole-integration/   topping up Imole's public demo solar kit from Base
-examples/sureword/            Sureword: a full reference application on QIE (its own contracts, app, tests and evidence)
-```
-
-## Deployments
-
-| Network | Contract | Address |
-|---|---|---|
-| Base Sepolia (84532) | `SourceEscrow` | `0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716` |
-| QIE testnet (1983) | `DestinationExecutor` | `0x63300E1a7da605dC961D43810F25E3489802f29e` |
-| Cloudflare | filler/relayer/keeper (testnet) | [`landfall-filler-testnet.truly-learning-app.workers.dev`](https://landfall-filler-testnet.truly-learning-app.workers.dev/v1/health) |
-| **Base (8453)** | `SourceEscrow` (Stage 1: 2 USDC per intent, 50 USDC open) | `0x35Ce2E5d44261Acd8be74d4F91775B545DE8461F` (verified on Sourcify) |
-| **QIE (1990)** | `DestinationExecutor` | `0x814b14BAdE84d283f6c22677Ad424f581fb92940` (verified on the QIE explorer) |
-| **QIE (1990)** | `ImoleAdapter` | `0xcc32FEE5EF8e991a17E83Db62dE1352fBdB62716` (verified on the QIE explorer) |
-
-| QIE (1990) | `Sureword` (reference application, not Landfall; holdings capped at 20 QUSDC) | `0x35Ce2E5d44261Acd8be74d4F91775B545DE8461F` (verified on the QIE explorer) |
-| QIE testnet (1983) | `Sureword` | `0x4a22b78EA95A8F8A9590dC7a2F7834f533a157E9` |
-
-Deployers reuse nonces across chains, so some mainnet and testnet addresses coincide on *different* chains: always read an address together with its chain. The complete list, including the testnet stand-ins, is in [`deployments/`](deployments/).
-
-## Commands
-
-```bash
-make build        # compile
-make test         # offline contract suites: fuzz, scenarios, invariants, golden vectors
-make ts-test      # every TypeScript package: protocol, SDK, service (golden vectors checked byte for byte)
-make fork-base    # B1 on a Base mainnet fork
-make fork-qie     # B4 on a QIE mainnet fork
-make validate     # B1 + B4 pinned to recent blocks, recorded under docs/results/fork-validation/
-make service      # the filler/relayer/keeper on testnet (keys in .secrets/, see scripts/keys/generate.sh)
-make web          # the web app at http://localhost:5173, talking to the service above
-make campaign     # the recorded testnet campaign, written to docs/results/testnet/<stamp>/
-make hooks        # enable the pre-commit secret scan
-```
-
-Further source chains get the same escrow, with the same caps, and the filler picks them up on its next deploy:
-
-```bash
-scripts/deploy/deploy-source.sh mainnet ethereum   # or arbitrum, optimism; testnet: sepolia, arbitrumSepolia, optimismSepolia
-scripts/deploy/filler-cloudflare.sh mainnet
-pnpm --filter @landfall/cli landfall send --network mainnet --source ethereum --kind arrive --amount 1
-```
-
-The reverse route has its own contracts, filler and operator key:
-
-```bash
-scripts/deploy/deploy-depart.sh testnet            # DepartEscrow on QIE, DestinationExecutor + NoNames on Base
-scripts/deploy/verify-depart.sh testnet
-scripts/deploy/filler-cloudflare.sh testnet-depart --secrets
-pnpm --filter @landfall/cli landfall send --network testnet --direction depart --kind arrive --amount 1
-```
-
-Fork targets use public RPCs by default; override them with `BASE_RPC_URL` and `QIE_RPC_URL`. The service and CLI take comma-separated `SOURCE_RPC_URLS` and `QIE_RPC_URLS` (see `.env.example`).
-
-### Mainnet operations
-
-The filler's own wallets are run from the CLI. Each command simulates first with `--dry-run`, and every live run records its transactions, fees and timings under `docs/results/baseline/`:
-
-```bash
-pnpm --filter @landfall/cli landfall ops balances                       # every role on Base, Ethereum, Arbitrum, OP, BSC and QIE
-pnpm --filter @landfall/cli landfall ops acquire-qie-bsc --bnb 0.0055    # BNB → wQIE (PancakeSwap) → QIE token bridge → native QIE
-pnpm --filter @landfall/cli landfall ops official-route --usdc 8         # Base USDC → CCTP → Ethereum → QIE bridge → vault → QUSDC
-pnpm --filter @landfall/cli landfall ops send --chain qie --from filler --to operator --amount 0.5
-```
-
-The official route is both the baseline measurement and the filler's rebalancing cycle. Whether the filler pays for itself is answered from its own receipts at `GET /v1/economics`, explained in [`docs/economics`](docs/economics/README.md).
-
-### Hosting
-
-The service runs unchanged in two places:
-- **On Node:** `make service`, with state in `node:sqlite`.
-- **On Cloudflare** (`scripts/deploy/filler-cloudflare.sh testnet`):
-  - A Worker fronts one Durable Object per network.
-  - The Durable Object owns the engine, keeps its state in its own SQLite storage, and ticks every 3 s from an alarm.
-  - A one-minute cron restarts the alarm loop if it ever stops.
-  - Keys travel from `.secrets/` into Worker secrets through a pipe and are never printed.
-
-Never run both at once: two services signing with the same keys collide on nonces.
-
-### Recover an intent without this repository's website or service
-
-```bash
-pnpm --filter @landfall/cli landfall recover --network testnet --file landfall-0x….recovery.json
-pnpm --filter @landfall/cli landfall locks   --network testnet --depositor 0xYourAddress
-pnpm --filter @landfall/cli landfall refund  --network testnet --id 0xLockId --payer-key-file key.json
-```
+| Path | What |
+|---|---|
+| `contracts/evm/` | `SourceEscrow`, `DepartEscrow`, `DestinationExecutor`, `QieNames`, `ImoleAdapter`; offline and fork suites |
+| `packages/protocol/` | The intent schema, ids, secrets, typed data, chains and endpoints, byte-identical to the contracts |
+| `packages/sdk/` | The depositor's client: prepare, sign, track, the reveal rules (`decide.ts`), recovery files |
+| `packages/widget/` | `@uselandfall/widget`: plain HTML, React and Next.js, Vue, Angular |
+| `packages/testkit/` | Local chains and misbehaving RPC proxies |
+| `services/filler/` | The filler, relayer and keeper: quotes, locks, fills, redeems, refunds, resubmits leaked claims; Node or Cloudflare |
+| `apps/web/` | The site: send, track, recover, transparency, guided tour, docs, and the widget's `/embed` |
+| `apps/cli/` | The CLI: send, resume, recover, find locks, refund, and the filler's recorded mainnet operations |
+| `scripts/` | Deploy, verify, keys, fork validation, and `check-live.mjs` |
+| `docs/` | Security model, economics, validation, and `results/`: every fork run, testnet campaign, baseline and mainnet intent |
+| `examples/` | Sureword, a static checkout and an Imole top-up, all on the public widget |
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+[MIT](LICENSE).

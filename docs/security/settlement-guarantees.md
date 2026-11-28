@@ -69,7 +69,7 @@ QIE RPC the depositor relies on, and the depositor's own device.
 | QIE RPC reports a fill that doesn't exist | G5.2 | Verify by id through both public endpoints and the explorer API; let users set their own RPC; disclose |
 | QIE RPC accepts the claim, withholds it and leaks `s` | G5.2, G5.3 | Broadcast through every endpoint; keeper watches for `s`; disclose |
 | QIE halts between reveal and inclusion past `T2` | G5.3 | Reveal margin `m`; disclose |
-| Widget bug reveals after `T2 − m`, or before verifying the fill | G5.1 | Client tests (pending: SDK suite); reveal rule enforced in one function |
+| Widget bug reveals after `T2 − m`, or before verifying the fill | G5.1 | The reveal rule is one pure function (`packages/sdk/src/decide.ts`), tested through the client lifecycle behind hostile RPC proxies |
 | Malware on the depositor's device reads `s` before the fill | G5.4 | `s` kept in memory and the recovery file only; disclose |
 
 ## Outside Landfall entirely
