@@ -13,7 +13,13 @@ export function ChainIcon({ chain, size = 22 }: { chain: string; size?: number }
   if (key.startsWith("ethereum") || key === "sepolia")
     return svg(<><circle cx="16" cy="16" r="16" fill="#627eea" /><path d="M16 5l-6.5 11L16 19.8l6.5-3.8z" fill="#fff" fillOpacity=".9" /><path d="M16 21.1l-6.5-3.8L16 27l6.5-9.7z" fill="#fff" /></>);
   if (key.startsWith("arbitrum"))
-    return svg(<><circle cx="16" cy="16" r="16" fill="#213147" /><path d="M11 23l5-13 5 13M12.8 18.6h6.4" fill="none" stroke="#28a0f0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></>);
+    return svg(
+      <>
+        <circle cx="16" cy="16" r="16" fill="#213147" />
+        <path d="M16 6.2l8.5 4.9v9.8L16 25.8l-8.5-4.9v-9.8z" fill="none" stroke="#12aaff" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M12.3 21.4l4.1-10.6M16.4 13.9l3.6 7.5" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" />
+      </>,
+    );
   if (key.startsWith("optimism") || key.startsWith("op"))
     return svg(<><circle cx="16" cy="16" r="16" fill="#ff0420" /><text x="16" y="20.5" textAnchor="middle" fontFamily="Inter, sans-serif" fontWeight="800" fontSize="12" fill="#fff">OP</text></>);
   if (key.startsWith("qie"))

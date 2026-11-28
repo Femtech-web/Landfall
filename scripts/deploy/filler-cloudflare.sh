@@ -55,5 +55,6 @@ if [[ "$flag" == "--secrets" ]]; then
   process.stdout.write(JSON.stringify({ FILLER_KEY: key("filler"), OPERATOR_KEY: key(process.argv[2]) }));
 ' "$root/.secrets" "$operator_role" | npx wrangler secret bulk --config "$config"
 fi
-npx wrangler deploy --config "$config" --define "__DEPLOYMENTS__:$deployments" --var "DESTINATION_FROM_BLOCK:$from_block"
+build="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo local)-$(date -u +%m%d%H%M)"
+npx wrangler deploy --config "$config" --define "__DEPLOYMENTS__:$deployments" --var "DESTINATION_FROM_BLOCK:$from_block" --var "BUILD:$build"
 echo "deployed $network: check https://landfall-filler-$network.<your-subdomain>.workers.dev/v1/health"

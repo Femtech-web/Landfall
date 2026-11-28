@@ -111,7 +111,7 @@ export function EmbedPage() {
           }}
         />
       )}
-      <footer className={styles.footer}>One signature on {network.source.name}. Secret and claim key stay in this frame's storage.</footer>
+      <footer className={styles.footer}>One signature, no gas. Secret and claim key stay in this frame's storage.</footer>
     </div>
   );
 }

@@ -18,6 +18,9 @@ declare const __DEPLOYMENTS__: Deployments;
 interface Env {
   FILLER: DurableObjectNamespace<FillerNode>;
   NETWORK: "testnet" | "mainnet";
+  /** The deployed build (scripts/deploy/filler-cloudflare.sh), reported by health. */
+  BUILD?: string;
+  FILLER_INSTANCE?: string;
   /** "depart" runs the reverse route (QUSDC on QIE out to USDC on Base). */
   DIRECTION?: "arrive" | "depart";
   FILLER_KEY: string;
@@ -38,6 +41,8 @@ function durableSql(sql: SqlStorage): Sql {
   };
 }
 
+const IDLE_TICK_MS = 30_000;
+
 export class FillerNode extends DurableObject<Env> {
   private readonly engine: Engine;
   private readonly market: LiveMarket;
@@ -56,6 +61,7 @@ export class FillerNode extends DurableObject<Env> {
       store: new Store(durableSql(ctx.storage.sql)),
       clients: connect(config, { filler: env.FILLER_KEY as Hex, operator: env.OPERATOR_KEY as Hex }),
       market: this.market,
+      ...(env.BUILD ? { build: env.BUILD } : {}),
       log,
     });
     this.api = createApi(this.engine, config, (env.ALLOWED_ORIGINS ?? "*").split(","), log);
@@ -64,7 +70,10 @@ export class FillerNode extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     await this.keepTicking();
-    return this.api.fetch(request);
+    const response = await this.api.fetch(request);
+    // A new intent wakes the loop at once, whatever pace it was idling at.
+    if (request.method === "POST" && new URL(request.url).pathname === "/v1/intents" && response.ok) await this.ctx.storage.setAlarm(Date.now() + 250);
+    return response;
   }
 
   async keepTicking(): Promise<void> {
@@ -76,12 +85,15 @@ export class FillerNode extends DurableObject<Env> {
       // The alarm keeps the market reading warm, so requests rarely wait for a refresh.
       await Promise.all([this.engine.tick(), this.market.read().catch(() => undefined)]);
     } finally {
-      await this.ctx.storage.setAlarm(Date.now() + this.tickMs);
+      // Every TICK_MS while an intent is open; idle, every 30 s. Public RPC providers rate-limit the Worker's whole
+      // zone, and four fillers ticking every 3 s with nothing to do got it throttled (2026-11-28).
+      await this.ctx.storage.setAlarm(Date.now() + (this.engine.busy() ? this.tickMs : IDLE_TICK_MS));
     }
   }
 }
 
-const node = (env: Env) => env.FILLER.get(env.FILLER.idFromName(`filler-${env.NETWORK}`));
+// FILLER_INSTANCE moves the service to a fresh Durable Object, leaving the old one and its storage untouched.
+const node = (env: Env) => env.FILLER.get(env.FILLER.idFromName(env.FILLER_INSTANCE ?? `filler-${env.NETWORK}`));
 
 export default {
   fetch: (request, env) => node(env).fetch(request),

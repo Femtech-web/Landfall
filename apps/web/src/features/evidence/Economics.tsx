@@ -41,8 +41,13 @@ export function Economics({ network }: { network: NetworkKey }) {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetch(new URL("/v1/economics", profile.relayerUrl))
-      .then(async (r) => setBooks(fromJson<Books>(await r.text())))
+    fetch(new URL("/v1/economics", profile.relayerUrl), { signal: AbortSignal.timeout(20_000) })
+      .then(async (r) => {
+        const body = r.ok ? fromJson<Partial<Books>>(await r.text()) : null;
+        // Only a complete ledger is shown; an error body or a cut-off answer reads as "did not answer".
+        if (!body?.intents || !body.revenue || !body.costs || !body.net || !Array.isArray(body.perIntent)) throw new Error("no ledger");
+        setBooks(body as Books);
+      })
       .catch(() => setError(true));
   }, [profile]);
 

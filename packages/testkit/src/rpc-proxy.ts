@@ -10,6 +10,7 @@ import { keccak256 } from "viem";
  *   down        answer 503, as an unreachable endpoint would
  *   blackhole   accept eth_sendRawTransaction with a plausible hash but never forward it
  *   lie         answer a configured eth_call with fabricated return data
+ *   hang        accept every request and never answer, as a public RPC sometimes does for a given client
  *
  * Independently of the mode, `fillTransaction: "intrinsic"` answers eth_fillTransaction the way QIE nodes do: with
  * a gas limit covering only the intrinsic cost, as if the call were never executed. `estimateScale` scales every
@@ -17,7 +18,7 @@ import { keccak256 } from "viem";
  * from receipts, as QIE mainnet nodes do for legacy transactions. `l1Fee` adds an OP-stack L1 data fee (wei) to every
  * receipt, as Base's nodes report it.
  */
-export type ProxyMode = "pass" | "down" | "blackhole" | "lie";
+export type ProxyMode = "pass" | "down" | "blackhole" | "lie" | "hang";
 
 export interface RpcProxy {
   url: string;
@@ -55,6 +56,7 @@ export async function startProxy(upstream: string): Promise<RpcProxy> {
       res.writeHead(503).end("unavailable");
       return;
     }
+    if (state.mode === "hang") return;
     const payload = JSON.parse(body);
     if (state.fillTransaction === "intrinsic" && !Array.isArray(payload) && payload.method === "eth_fillTransaction") {
       respond(res, { jsonrpc: "2.0", id: payload.id, result: await intrinsicFill(upstream, payload.params[0]) });
@@ -81,7 +83,11 @@ export async function startProxy(upstream: string): Promise<RpcProxy> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   state.url = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
-  state.close = () => new Promise((resolve) => server.close(() => resolve()));
+  state.close = () =>
+    new Promise((resolve) => {
+      server.closeAllConnections();
+      server.close(() => resolve());
+    });
   return state;
 }
 

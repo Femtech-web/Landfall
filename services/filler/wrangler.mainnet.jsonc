@@ -10,5 +10,5 @@
   "durable_objects": { "bindings": [{ "name": "FILLER", "class_name": "FillerNode" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FillerNode"] }],
   "triggers": { "crons": ["* * * * *"] },
-  "vars": { "NETWORK": "mainnet", "TICK_MS": "3000", "ALLOWED_ORIGINS": "*" }
+  "vars": { "NETWORK": "mainnet", "SOURCE_RPC_URLS": "https://mainnet.base.org,https://1rpc.io/base,https://base-rpc.publicnode.com", "RPC_URLS_1": "https://ethereum-rpc.publicnode.com,https://1rpc.io/eth,https://eth.drpc.org", "RPC_URLS_10": "https://optimism-rpc.publicnode.com,https://1rpc.io/op,https://optimism.drpc.org", "RPC_URLS_42161": "https://arbitrum-one-rpc.publicnode.com,https://1rpc.io/arb,https://arb1.arbitrum.io/rpc", "TICK_MS": "3000", "ALLOWED_ORIGINS": "*" }
 }

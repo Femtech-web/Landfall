@@ -25,7 +25,7 @@ We didn't invent cross-chain swaps. We measured a QIE adoption bottleneck and bu
 
 ## Integrate
 
-The widget is one element in plain HTML, and a component in React, Next.js, Vue and Angular, packaged as [`@uselandfall/widget`](packages/widget/README.md):
+The widget is one element in plain HTML, and a component in React, Next.js, Vue and Angular, published on npm as [`@uselandfall/widget`](https://www.npmjs.com/package/@uselandfall/widget) ([source](packages/widget/README.md)):
 
 ```tsx
 import { LandfallPay } from "@uselandfall/widget/react";

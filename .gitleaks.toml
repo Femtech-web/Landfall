@@ -11,3 +11,8 @@ paths = [
   # Recorded fork-test results contain only public block numbers, addresses and test names.
   '''docs/results/.*\.txt$''',
 ]
+# Public contract addresses next to words like "token" match the generic-api-key rule. An address is 20 bytes
+# (40 hex digits); a private key is 32 bytes (64), so keys are still caught.
+regexes = [
+  '''(?i)token\w*["']?\s*[:=]\s*["']?0x[0-9a-f]{40}\b["']?''',
+]

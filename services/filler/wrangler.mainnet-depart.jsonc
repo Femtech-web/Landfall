@@ -10,5 +10,5 @@
   "durable_objects": { "bindings": [{ "name": "FILLER", "class_name": "FillerNode" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FillerNode"] }],
   "triggers": { "crons": ["* * * * *"] },
-  "vars": { "NETWORK": "mainnet", "DIRECTION": "depart", "TICK_MS": "3000", "ALLOWED_ORIGINS": "*" }
+  "vars": { "NETWORK": "mainnet", "DIRECTION": "depart", "RPC_URLS_8453": "https://mainnet.base.org,https://1rpc.io/base,https://base-rpc.publicnode.com", "TICK_MS": "3000", "ALLOWED_ORIGINS": "*" }
 }

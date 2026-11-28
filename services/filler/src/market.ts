@@ -75,10 +75,19 @@ export const CHAINLINK_MAX_AGE = 2 * 3600;
 
 /** Public mainnet readers: Chainlink ETH/USD on Base, QIE/USD from MEXC then CoinGecko, and each chain's gas price. */
 export function liveReaders(now: () => number = () => Date.now()): MarketReaders {
-  const client = (urls: readonly string[]) => createPublicClient({ transport: fallback(urls.map((u) => http(u))), cacheTime: 0 }) as PublicClient;
-  const base = client(SOURCE_CHAINS.base.rpcUrls);
+  // A stalled endpoint is given up on quickly: some public endpoints stall for Cloudflare's network (2026-11-28).
+  const client = (urls: readonly string[]) =>
+    createPublicClient({ transport: fallback(urls.map((u) => http(u, { retryCount: 0, timeout: 6_000 }))), cacheTime: 0 }) as PublicClient;
+  // Providers mixed per chain, so one provider's rate limiter cannot take a chain's prices out (2026-11-28).
+  const PREFERRED: Record<number, readonly string[]> = {
+    1: ["https://ethereum-rpc.publicnode.com", "https://1rpc.io/eth", "https://eth.drpc.org"],
+    10: ["https://optimism-rpc.publicnode.com", "https://1rpc.io/op", "https://optimism.drpc.org"],
+    42161: ["https://arbitrum-one-rpc.publicnode.com", "https://1rpc.io/arb", "https://arb1.arbitrum.io/rpc"],
+    8453: ["https://mainnet.base.org", "https://1rpc.io/base", "https://base-rpc.publicnode.com"],
+  };
+  const base = client(PREFERRED[8453]!);
   const qie = client(QIE.rpcUrls);
-  const ethereum = client(["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"]);
+  const ethereum = client(PREFERRED[1]!);
   const json = async (url: string, read: (body: Record<string, any>) => unknown) => {
     const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
     if (!response.ok) throw new Error(`${url}: ${response.status}`);
@@ -113,7 +122,7 @@ export function liveReaders(now: () => number = () => Date.now()): MarketReaders
     async sourceGas(chainId) {
       const chain = sourceChainById(chainId);
       if (!chain) throw new Error(`unknown source chain ${chainId}`);
-      const c = client(chain.rpcUrls);
+      const c = client(PREFERRED[chainId] ?? chain.rpcUrls);
       const gasPrice = await c.getGasPrice();
       if (chain.l1Fee === "op-stack") {
         const [lock, redeem] = await Promise.all(

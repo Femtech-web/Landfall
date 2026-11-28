@@ -55,7 +55,6 @@ export function ChainPicker({ sources: all, value, onChange }: { sources: Source
                   type="button"
                   role="option"
                   aria-selected={s.key === value}
-                  disabled={!s.live}
                   onClick={() => {
                     onChange(s.key);
                     setOpen(false);
@@ -63,7 +62,7 @@ export function ChainPicker({ sources: all, value, onChange }: { sources: Source
                 >
                   <ChainIcon chain={s.key} size={24} />
                   <span>{s.name}</span>
-                  {s.live ? s.key === value && <span className={styles.pickerCheck}>✓</span> : <em>soon</em>}
+                  {s.key === value && <span className={styles.pickerCheck}>✓</span>}
                 </button>
               </li>
             ))}

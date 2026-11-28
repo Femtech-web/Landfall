@@ -66,7 +66,11 @@ export function connect(config: NetworkConfig, keys: Keys): Clients {
     const chain = sourceChain(source);
     // A departing intent's source is QIE, which needs the same guard as QIE as a destination.
     const rpc = config.direction === "depart" ? qieHttp : http;
-    const transport = fallback(source.rpcUrls.map((url) => rpc(url, { retryCount: 2 })));
+    // Public endpoints that answer quickly from one network can stall from another (Cloudflare's, on 2026-11-28), so
+    // a stalled endpoint is given up on sooner. The Worker's own endpoint order is set per chain (RPC_URLS_<id>).
+    // No retries: a rate-limited endpoint answers 429 at once, and retrying it only adds to the count. The next
+    // endpoint is tried instead.
+    const transport = fallback(source.rpcUrls.map((url) => rpc(url, { retryCount: 0, timeout: 6_000 })));
     sources.set(source.chainId, {
       public: createPublicClient({ chain, transport, cacheTime: 0 }) as PublicClient,
       operator: createWalletClient({ account: privateKeyToAccount(keys.operator), chain, transport }),

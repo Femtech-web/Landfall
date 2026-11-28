@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { sourceEscrowAbi } from "@landfall/protocol";
 import { HttpRelayer, LandfallClient, MemoryStore, type Session } from "@landfall/sdk";
-import { ACCOUNTS, type Deployment, KEYS, type LocalChain, deployLandfall, deploySource, startChain, wallet } from "@landfall/testkit";
+import { ACCOUNTS, type Deployment, KEYS, type LocalChain, deployLandfall, deploySource, startChain, startProxy, wallet } from "@landfall/testkit";
 import { type Address, createPublicClient, erc20Abi, http } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -117,6 +117,23 @@ describe("several source chains, one filler", () => {
 
     const sourceSpends = store.get(session.id)!.spend!.filter((s) => s.chain === "source");
     expect(sourceSpends.map((s) => [s.purpose, s.chainId])).toEqual([["lock", 1], ["redeem", 1]]);
+  });
+
+  it("reports a source chain whose endpoint stalls as unreachable, instead of stalling its health report", async () => {
+    const stalled = await startProxy(ethereum.url);
+    try {
+      const config = { ...engine["o"].config };
+      const sources = config.sources!.map((s) => (s.chainId === 1 ? { ...s, rpcUrls: [stalled.url] } : s));
+      const quiet = new Engine({ config: { ...config, sources }, store, clients: connect({ ...config, sources }, { filler: KEYS.filler, operator: KEYS.operator }), market, log: () => undefined, chainTimeoutMs: 300 });
+      stalled.mode = "hang";
+      const started = Date.now();
+      const health = await quiet.health();
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(health.sources.find((s) => s.chainId === 8453)).toHaveProperty("block");
+      expect(health.sources.find((s) => s.chainId === 1)).toMatchObject({ error: "no answer within 300 ms" });
+    } finally {
+      await stalled.close();
+    }
   });
 
   it("refuses a chain it does not serve, and an intent whose escrow belongs to another chain", async () => {

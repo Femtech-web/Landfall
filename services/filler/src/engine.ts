@@ -30,6 +30,22 @@ const SCAN_BLOCKS_PER_TICK = 200n;
  */
 const withHeadroom = (estimate: bigint) => (estimate * 13n) / 10n;
 
+function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 /** Scanners stop this far behind the head, so endpoints a block or two apart cannot make the cursor skip a block. */
 const HEAD_LAG = 3n;
 
@@ -43,6 +59,10 @@ export interface EngineOptions {
   market: MarketSource;
   log: Logger;
   now?: () => number;
+  /** How long health waits for one chain's reads before reporting it unreachable. Default 4 s. */
+  chainTimeoutMs?: number;
+  /** The deployed build, reported by health so a deployment can be confirmed from outside. */
+  build?: string;
 }
 
 /**
@@ -415,9 +435,32 @@ export class Engine {
     return { record, onchain: { source, fill } };
   }
 
+  /** Whether any intent still needs the loop: locking, filling, settling, redeeming or refunding. */
+  busy(): boolean {
+    return this.o.store.open().length > 0;
+  }
+
+  private healthCache: { at: number; value: Awaited<ReturnType<Engine["readHealth"]>> } | null = null;
+
+  /**
+   * Cached for 15 s: every open page polls it, and on Cloudflare the public endpoints behind Cloudflare's own rate
+   * limiter count all of the Worker's reads together (they answered 429 in 2 ms from inside the object, 2026-11-28).
+   */
   async health() {
+    if (this.healthCache && Date.now() - this.healthCache.at < 15_000) return this.healthCache.value;
+    const value = await this.readHealth();
+    this.healthCache = { at: Date.now(), value };
+    return value;
+  }
+
+  private async readHealth() {
     const { clients, config } = this.o;
-    const [inventory, allowance, fillerGas, sourceGas, qieBlock, baseBlock] = await Promise.all([
+    const limit = this.o.chainTimeoutMs ?? 4_000;
+    const started = Date.now();
+    const took: Record<string, number> = {};
+    const errors: Record<string, string> = {};
+    const reason = (error: unknown) => (error as Error).message.split("\n")[0]!;
+    const core = await within(Promise.all([
       this.availableInventory(),
       clients.destination.public.readContract({
         address: config.destination.qusdc,
@@ -429,16 +472,35 @@ export class Engine {
       clients.source.public.getBalance({ address: this.accounts.operator }),
       clients.destination.public.getBlockNumber(),
       clients.source.public.getBlockNumber(),
-    ]);
+    ]), limit).catch((error) => {
+      errors.core = reason(error);
+      return null;
+    });
+    took.core = Date.now() - started;
+    const [inventory, allowance, fillerGas, sourceGas, qieBlock, baseBlock] = core ?? [];
+    // One slow chain must not hold up the whole report: a public RPC that stalls for a client stalls every read of it.
     const sources = await Promise.all(
       [...this.sourceClients().entries()].map(async ([chainId, c]) => {
-        const [operatorGas, block] = await Promise.all([c.public.getBalance({ address: this.accounts.operator }), c.public.getBlockNumber()]);
-        return { chainId, escrow: sourceOf(config, chainId)!.escrow, operatorGas, block };
+        const escrow = sourceOf(config, chainId)!.escrow;
+        const at = Date.now();
+        try {
+          const [operatorGas, block] = await within(Promise.all([c.public.getBalance({ address: this.accounts.operator }), c.public.getBlockNumber()]), limit);
+          return { chainId, escrow, operatorGas, block, took: Date.now() - at };
+        } catch (error) {
+          return { chainId, escrow, error: reason(error), took: Date.now() - at };
+        }
       }),
     );
-    const market = await this.o.market.read();
+    // Prices are for display here; a refresh in progress must not hold the report.
+    const at = Date.now();
+    const market = await within(this.o.market.read(), 3_000).catch((error) => {
+      errors.market = reason(error);
+      return null;
+    });
+    took.market = Date.now() - at;
     return {
       network: config.network,
+      build: this.o.build ?? null,
       /** "depart" serves QIE → Base: the source is QIE and the destination Base, so qieBlock and baseBlock swap. */
       direction: config.direction ?? "arrive",
       accounts: this.accounts,
@@ -451,7 +513,9 @@ export class Engine {
       baseBlock,
       /** Every source chain served: its escrow, the operator's gas for locks and redemptions, and its head. */
       sources,
-      market: { ethUsd: market.ethUsd, qieUsd: market.qieUsd, at: market.at, degraded: market.degraded },
+      market: market ? { ethUsd: market.ethUsd, qieUsd: market.qieUsd, at: market.at, degraded: market.degraded } : null,
+      took,
+      errors,
     };
   }
 
