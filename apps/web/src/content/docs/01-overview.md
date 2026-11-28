@@ -1,6 +1,6 @@
 # Landfall
 
-Landfall takes USDC on another chain (Base and Ethereum today, with Arbitrum and OP Mainnet supported as their escrows deploy) and finishes something with it on QIE, from a single signature. You don't use a bridge interface, you don't need ETH, and you don't need to buy QIE before your first transaction.
+Landfall takes USDC on another chain (Base, Ethereum, Arbitrum or OP Mainnet) and finishes something with it on QIE, from a single signature. You don't use a bridge interface, you don't need ETH, and you don't need to buy QIE before your first transaction.
 
 It does three things:
 
@@ -9,6 +9,8 @@ It does three things:
 | **Arrive** | QUSDC and a small amount of QIE for gas, at your address | Your first minute on QIE starts with a usable balance |
 | **Pay** | QUSDC at the address a QIE ID resolves to | Pay a person or merchant by name |
 | **Actions** | A call into a QIE application, paid in QUSDC | Pay an Imole solar installment directly from Base |
+
+The same protocol also runs the other way: QUSDC on QIE out to USDC on Base, with ETH for gas if you want it ([Leaving QIE](/docs/how-it-works)).
 
 ## How it works, in one paragraph
 

@@ -32,7 +32,10 @@ leg() { # leg <name> <rpc> <chain id> <token> <address field> [forge flags]
   if [ -f "$file" ] && [ "${FORCE:-0}" != "1" ]; then echo "$name already deployed: $(jq -r ".$field" "$file")"; return; fi
   (cd "$ROOT/contracts/evm" && LEG="$name" TOKEN="$token" DEPLOYER_KEY="$(secret deployer privateKey)" \
     forge script script/DeployDepart.s.sol:DeployDepart --rpc-url "$rpc" --broadcast --slow "$@") || true
-  if [ ! -f "$file" ] || [ "$(cast code --rpc-url "$rpc" "$(jq -r ".$field" "$file")")" = "0x" ]; then
+  # A load-balanced RPC can answer from a node a block behind the receipt, so give the code a minute to appear.
+  local address=""; [ -f "$file" ] && address="$(jq -r ".$field" "$file")"
+  local found=1; for _ in $(seq 1 12); do [ -n "$address" ] && [ "$(cast code --rpc-url "$rpc" "$address")" != "0x" ] && { found=0; break; }; sleep 5; done
+  if [ "$found" != 0 ]; then
     rm -f "$file"; echo "$name leg failed: nothing recorded" >&2; exit 1
   fi
   echo "$name: $(jq -r ".$field" "$file")"

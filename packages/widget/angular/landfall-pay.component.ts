@@ -10,6 +10,7 @@ import { type AfterViewInit, Component, ElementRef, EventEmitter, Input, type On
 import { isPlatformBrowser } from "@angular/common";
 import {
   type LandfallKind,
+  type LandfallSource,
   type LandfallNetwork,
   type LandfallPayOptions,
   type LandfallStatus,
@@ -26,6 +27,7 @@ import {
 export class LandfallPayComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input({ required: true }) network!: LandfallNetwork;
   @Input({ required: true }) kind!: LandfallKind;
+  @Input() source?: LandfallSource;
   @Input() amount?: string;
   @Input() to?: string;
   @Input() name?: string;
@@ -66,6 +68,7 @@ export class LandfallPayComponent implements AfterViewInit, OnChanges, OnDestroy
 
   private options(): LandfallPayOptions {
     const o: LandfallPayOptions = { network: this.network, kind: this.kind, lock: this.lock };
+    if (this.source !== undefined) o.source = this.source;
     if (this.amount !== undefined) o.amount = this.amount;
     if (this.to !== undefined) o.to = this.to;
     if (this.name !== undefined) o.name = this.name;

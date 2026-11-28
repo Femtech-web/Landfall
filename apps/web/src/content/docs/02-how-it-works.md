@@ -72,7 +72,7 @@ The same protocol runs the other way: QUSDC on QIE out to USDC on Base, on mainn
 | | Arriving on QIE | Leaving QIE |
 |---|---|---|
 | You authorize | one EIP-3009 signature; the relayer locks and pays the gas | `approve` for exactly the amount, then `lock`, two QIE transactions you send yourself |
-| Escrow | `SourceEscrow` on Base or Ethereum | `DepartEscrow` on QIE: only the depositor can lock, only inside the lock window |
+| Escrow | `SourceEscrow` on Base, Ethereum, Arbitrum or OP Mainnet | `DepartEscrow` on QIE: only the depositor can lock, only inside the lock window |
 | Delivery | QUSDC, plus QIE for gas | USDC on Base, plus ETH for gas |
 | Your claim | on QIE, with a one-time key the filler funds in QIE | on Base, with a one-time key the filler funds in ETH |
 | Refund | on the source chain after expiry, by anyone | on QIE after expiry, by anyone |

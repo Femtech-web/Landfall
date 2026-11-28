@@ -40,6 +40,7 @@ function durableSql(sql: SqlStorage): Sql {
 
 export class FillerNode extends DurableObject<Env> {
   private readonly engine: Engine;
+  private readonly market: LiveMarket;
   private readonly api: ReturnType<typeof createApi>;
   private readonly tickMs: number;
 
@@ -49,11 +50,12 @@ export class FillerNode extends DurableObject<Env> {
     const config = env.DIRECTION === "depart" ? departConfig(env.NETWORK, __DEPLOYMENTS__, vars) : networkConfig(env.NETWORK, __DEPLOYMENTS__, vars);
     const log = (event: string, data: Record<string, unknown> = {}) =>
       console.log(JSON.stringify({ at: new Date().toISOString(), network: env.NETWORK, event, ...data }, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    this.market = new LiveMarket({ log, sourceChains: pricedSourceChains(config), serveStaleMs: 5 * 60_000 });
     this.engine = new Engine({
       config,
       store: new Store(durableSql(ctx.storage.sql)),
       clients: connect(config, { filler: env.FILLER_KEY as Hex, operator: env.OPERATOR_KEY as Hex }),
-      market: new LiveMarket({ log, sourceChains: pricedSourceChains(config), serveStaleMs: 5 * 60_000 }),
+      market: this.market,
       log,
     });
     this.api = createApi(this.engine, config, (env.ALLOWED_ORIGINS ?? "*").split(","), log);
@@ -71,7 +73,8 @@ export class FillerNode extends DurableObject<Env> {
 
   override async alarm(): Promise<void> {
     try {
-      await this.engine.tick();
+      // The alarm keeps the market reading warm, so requests rarely wait for a refresh.
+      await Promise.all([this.engine.tick(), this.market.read().catch(() => undefined)]);
     } finally {
       await this.ctx.storage.setAlarm(Date.now() + this.tickMs);
     }

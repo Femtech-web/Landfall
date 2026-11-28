@@ -9,5 +9,6 @@
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
-  }
+  },
+  "license": "MIT"
 }

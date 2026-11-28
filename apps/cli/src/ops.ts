@@ -27,12 +27,13 @@ import {
   parseUnits,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { base, bsc, mainnet } from "viem/chains";
+import { arbitrum, base, bsc, mainnet, optimism } from "viem/chains";
 
 import { ROOT } from "./networks.js";
 
 export type Role = "deployer" | "filler" | "operator" | "tester" | "depart-operator";
-export type ChainName = "base" | "ethereum" | "bsc" | "qie";
+export type ChainName = "base" | "ethereum" | "bsc" | "qie" | "arbitrum" | "optimism";
+export type CctpDestination = "ethereum" | "arbitrum" | "optimism";
 
 const qieChain = defineChain({ id: QIE.chainId, name: "QIE", nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 }, rpcUrls: { default: { http: [...QIE.rpcUrls] } } });
 const CHAINS: Record<ChainName, { chain: Chain; rpcUrls: string[]; native: string }> = {
@@ -40,6 +41,8 @@ const CHAINS: Record<ChainName, { chain: Chain; rpcUrls: string[]; native: strin
   ethereum: { chain: mainnet, rpcUrls: ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"], native: "ETH" },
   bsc: { chain: bsc, rpcUrls: ["https://bsc-rpc.publicnode.com", "https://bsc-dataseed.bnbchain.org"], native: "BNB" },
   qie: { chain: qieChain, rpcUrls: [...QIE.rpcUrls], native: "QIE" },
+  arbitrum: { chain: arbitrum, rpcUrls: [...SOURCE_CHAINS.arbitrum.rpcUrls], native: "ETH" },
+  optimism: { chain: optimism, rpcUrls: [...SOURCE_CHAINS.optimism.rpcUrls], native: "ETH" },
 };
 
 const A = {
@@ -56,8 +59,16 @@ const A = {
   wqieBsc: "0x775AcF0Fae2B97789eA58e775789925ADE06b867" as Address,
   wqiePair: "0xdFb12BC53bA3118061dd9650f8BD0B7B329E9836" as Address,
   qieTokenBridgeBsc: "0x5A9808d92a3EC9Cc20CF3f11243Ba64ADCd281Bc" as Address,
+  // The rollups' own L1 bridges: Arbitrum One's delayed inbox, OP Mainnet's L1StandardBridge.
+  arbitrumInbox: "0x4Dbd4fc535Ac27206064B68FfCf827b0A60BAB3f" as Address,
+  optimismL1Bridge: "0x99C9fc46f92E8a1c0deC1b1747d010903E884bE1" as Address,
 };
-const CCTP_DOMAIN = { ethereum: 0, base: 6 } as const;
+const CCTP_DOMAIN = { ethereum: 0, optimism: 2, arbitrum: 3, base: 6 } as const;
+const USDC_ON: Record<CctpDestination, Address> = {
+  ethereum: A.usdcEthereum,
+  arbitrum: SOURCE_CHAINS.arbitrum.usdc as Address,
+  optimism: SOURCE_CHAINS.optimism.usdc as Address,
+};
 
 const abi = {
   pair: parseAbi(["function getReserves() view returns (uint112, uint112, uint32)", "function token0() view returns (address)"]),
@@ -67,6 +78,8 @@ const abi = {
   transmitter: parseAbi(["function receiveMessage(bytes message, bytes attestation) returns (bool)"]),
   ethereumBridge: parseAbi(["function lock(uint256 amount)"]),
   vault: parseAbi(["function depositAndMint(uint256 amount)"]),
+  arbitrumInbox: parseAbi(["function depositEth() payable returns (uint256)"]),
+  optimismL1Bridge: parseAbi(["function depositETH(uint32 minGasLimit, bytes extraData) payable"]),
 };
 
 const keyOf = (role: Role) => JSON.parse(readFileSync(join(ROOT, ".secrets", `${role}.json`), "utf8")).privateKey as Hex;
@@ -220,19 +233,26 @@ async function cheapEthereumGas(log: Log, maxGwei: number | undefined) {
  * Move USDC from Base to `to`'s address on Ethereum through CCTP, at standard finality (no fast-transfer fee). `from`
  * burns on Base; the filler submits the mint on Ethereum, so the recipient needs no ETH.
  */
-export async function cctpToEthereum(options: { usdc: string; from: Role; to: Role; dryRun: boolean }) {
-  const log = new Log(`cctp-base-ethereum-${options.to}`, options.dryRun);
+/** USDC on Base → the recipient's address on another CCTP chain, standard finality; the filler pays the mint there. */
+export async function cctp(options: { usdc: string; from: Role; to: Role; dest: CctpDestination; dryRun: boolean; burn?: Hex }) {
+  const { dest } = options;
+  const name = dest === "ethereum" ? "Ethereum" : dest === "arbitrum" ? "Arbitrum" : "OP Mainnet";
+  const log = new Log(`cctp-base-${dest}-${options.to}`, options.dryRun);
   const amount = parseUnits(options.usdc, 6);
   const recipient = addressOf(options.to);
   const baseWallet = signer("base", options.from);
-  const ethWallet = signer("ethereum", "filler");
-  const balance = () => reader("ethereum").readContract({ address: A.usdcEthereum, abi: erc20Abi, functionName: "balanceOf", args: [recipient] });
+  const destWallet = signer(dest, "filler");
+  const balance = () => reader(dest).readContract({ address: USDC_ON[dest], abi: erc20Abi, functionName: "balanceOf", args: [recipient] });
 
-  await log.tx("base", `approve USDC → CCTP TokenMessenger (${options.from})`, () => baseWallet.writeContract({ address: A.usdcBase, abi: erc20Abi, functionName: "approve", args: [A.tokenMessenger, amount] }));
-  const burn = await log.tx("base", `CCTP depositForBurn → ${options.to} on Ethereum`, () =>
-    baseWallet.writeContract({ address: A.tokenMessenger, abi: abi.messenger, functionName: "depositForBurn", args: [amount, CCTP_DOMAIN.ethereum, pad(recipient), A.usdcBase, pad("0x00"), 0n, 2_000] }),
-    `${options.usdc} USDC`,
-  );
+  // --burn resumes a transfer whose burn is already on Base (for example, when the mint failed for want of gas).
+  if (options.burn) log.note("base", "resuming", `from the burn ${options.burn}`);
+  else await log.tx("base", `approve USDC → CCTP TokenMessenger (${options.from})`, () => baseWallet.writeContract({ address: A.usdcBase, abi: erc20Abi, functionName: "approve", args: [A.tokenMessenger, amount] }));
+  const burn =
+    options.burn ??
+    (await log.tx("base", `CCTP depositForBurn → ${options.to} on ${name}`, () =>
+      baseWallet.writeContract({ address: A.tokenMessenger, abi: abi.messenger, functionName: "depositForBurn", args: [amount, CCTP_DOMAIN[dest], pad(recipient), A.usdcBase, pad("0x00"), 0n, 2_000] }),
+      `${options.usdc} USDC`,
+    ));
   if (options.dryRun || !burn) return;
 
   log.note("base", "waiting", "for Circle's attestation (standard transfers wait for Base finality)");
@@ -245,10 +265,32 @@ export async function cctpToEthereum(options: { usdc: string; from: Role; to: Ro
   );
   const { message, attestation } = attested.messages![0]!;
   const before = await balance();
-  await log.tx("ethereum", "CCTP receiveMessage (mint USDC, sent by the filler)", () => ethWallet.writeContract({ address: A.messageTransmitter, abi: abi.transmitter, functionName: "receiveMessage", args: [message, attestation] }));
-  const minted = (await balance()) - before;
-  log.note("ethereum", "minted", `${formatUnits(minted, 6)} USDC to ${options.to} (${recipient})`);
-  log.save({ from: options.from, to: options.to, recipient, usdc: options.usdc, minted: formatUnits(minted, 6) });
+  await log.tx(dest, "CCTP receiveMessage (mint USDC, sent by the filler)", () => destWallet.writeContract({ address: A.messageTransmitter, abi: abi.transmitter, functionName: "receiveMessage", args: [message, attestation] }));
+  // A load-balanced RPC can still answer from a node a block behind the receipt.
+  const minted = (await waitFor("the minted balance", balance, (b) => b > before, 2 * 60_000, 3_000)) - before;
+  log.note(dest, "minted", `${formatUnits(minted, 6)} USDC to ${options.to} (${recipient})`);
+  log.save({ from: options.from, to: options.to, recipient, dest, usdc: options.usdc, minted: formatUnits(minted, 6) });
+}
+
+/** ETH from Ethereum to the same address on Arbitrum or OP Mainnet, through the rollup's own L1 bridge. */
+export async function depositToL2(options: { chain: "arbitrum" | "optimism"; from: Role; amount: string; dryRun: boolean }) {
+  const log = new Log(`deposit-ethereum-${options.chain}-${options.from}`, options.dryRun);
+  const value = parseEther(options.amount);
+  const account = addressOf(options.from);
+  const wallet = signer("ethereum", options.from);
+  const before = await reader(options.chain).getBalance({ address: account });
+  const sent = await log.tx("ethereum", `deposit ETH → ${options.chain} (${options.from})`, () =>
+    options.chain === "arbitrum"
+      ? wallet.writeContract({ address: A.arbitrumInbox, abi: abi.arbitrumInbox, functionName: "depositEth", value })
+      : wallet.writeContract({ address: A.optimismL1Bridge, abi: abi.optimismL1Bridge, functionName: "depositETH", args: [200_000, "0x"], value }),
+    `${options.amount} ETH`,
+  );
+  if (options.dryRun || !sent) return;
+  log.note(options.chain, "waiting", "for the deposit to arrive on L2");
+  // Polled often: spending the arrived ETH before this sees it would hide the arrival.
+  const after = await waitFor("the L2 deposit", () => reader(options.chain).getBalance({ address: account }), (b) => b >= before + value, 45 * 60_000, 3_000);
+  log.note(options.chain, "arrived", `${formatEther(after - before)} ETH at ${options.from} (${account})`);
+  log.save({ from: options.from, chain: options.chain, amount: options.amount });
 }
 
 export async function officialRoute(options: { usdc: string; dryRun: boolean; maxEthBaseFeeGwei?: number }) {
@@ -323,18 +365,20 @@ export async function vaultMint(options: { dryRun: boolean }) {
 /** Native and USDC balances of every role on every chain. */
 export async function balances() {
   const roles: Role[] = ["deployer", "filler", "operator", "tester", "depart-operator"];
-  console.log(`${"role".padEnd(16)} ${"base ETH".padEnd(11)} ${"base USDC".padEnd(10)} ${"eth ETH".padEnd(11)} ${"bsc BNB".padEnd(11)} ${"qie QIE".padEnd(10)} qie QUSDC`);
+  console.log(`${"role".padEnd(16)} ${"base ETH".padEnd(11)} ${"base USDC".padEnd(10)} ${"eth ETH".padEnd(11)} ${"arb ETH".padEnd(11)} ${"op ETH".padEnd(11)} ${"bsc BNB".padEnd(11)} ${"qie QIE".padEnd(10)} qie QUSDC`);
   for (const role of roles) {
     const a = addressOf(role);
-    const [be, bu, ee, bb, qq, qu] = await Promise.all([
+    const [be, bu, ee, ae, oe, bb, qq, qu] = await Promise.all([
       reader("base").getBalance({ address: a }),
       reader("base").readContract({ address: A.usdcBase, abi: erc20Abi, functionName: "balanceOf", args: [a] }),
       reader("ethereum").getBalance({ address: a }),
+      reader("arbitrum").getBalance({ address: a }),
+      reader("optimism").getBalance({ address: a }),
       reader("bsc").getBalance({ address: a }),
       reader("qie").getBalance({ address: a }),
       reader("qie").readContract({ address: A.qusdc, abi: erc20Abi, functionName: "balanceOf", args: [a] }),
     ]);
     const e = (v: bigint) => Number(formatEther(v)).toFixed(6).padEnd(11);
-    console.log(`${role.padEnd(16)} ${e(be)} ${formatUnits(bu, 6).padEnd(10)} ${e(ee)} ${e(bb)} ${Number(formatEther(qq)).toFixed(4).padEnd(10)} ${formatUnits(qu, 6)}`);
+    console.log(`${role.padEnd(16)} ${e(be)} ${formatUnits(bu, 6).padEnd(10)} ${e(ee)} ${e(ae)} ${e(oe)} ${e(bb)} ${Number(formatEther(qq)).toFixed(4).padEnd(10)} ${formatUnits(qu, 6)}`);
   }
 }

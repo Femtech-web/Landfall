@@ -42,7 +42,9 @@ else
   # shellcheck disable=SC2086
   DEPLOYER_KEY="$(secret deployer privateKey)" forge script script/DeploySource.s.sol:DeploySource --rpc-url "$RPC" --broadcast --slow ${FORGE_FLAGS:-} || true
   # The script writes its record while simulating, so a failed broadcast would leave a record of nothing: check the chain.
-  if [ ! -f "$FILE" ] || [ "$(cast code --rpc-url "$RPC" "$(jq -r .sourceEscrow "$FILE")")" = "0x" ]; then
+  # A load-balanced RPC can answer from a node a block behind the receipt, so give the code a minute to appear.
+  has_code() { for _ in $(seq 1 12); do [ "$(cast code --rpc-url "$RPC" "$1")" != "0x" ] && return 0; sleep 5; done; return 1; }
+  if [ ! -f "$FILE" ] || ! has_code "$(jq -r .sourceEscrow "$FILE")"; then
     rm -f "$FILE"
     echo "deployment failed: no contract on chain, nothing recorded" >&2
     exit 1

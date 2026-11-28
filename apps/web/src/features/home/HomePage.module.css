@@ -147,10 +147,6 @@
   box-shadow: 0 0 0 3px var(--paper);
 }
 
-.routeSoon {
-  filter: grayscale(1);
-  opacity: 0.4;
-}
 
 .routeArrow {
   width: 64px;

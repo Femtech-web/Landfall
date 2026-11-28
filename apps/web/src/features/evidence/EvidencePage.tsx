@@ -113,7 +113,7 @@ export function EvidencePage() {
         <Stat value="51 / 51" label="fork tests against real USDC, QUSDC, QIE ID and Imole" />
         <Stat value={settledTimes.length ? `${median(settledTimes)}s` : "–"} label={`median, signed to settled on testnet (${settledTimes.length} intents)`} />
         <Stat value={`${exposures.filter((r) => r.secretSeenOnlyInClaim).length} / ${exposures.length}`} label="testnet intents where the secret left only inside its own claim" />
-        <Stat value={`${MAINNET_RUNS.length} / ${MAINNET_RUNS.length}`} label="mainnet intents settled or refunded, from Base and Ethereum and back out of QIE, every receipt linked below" />
+        <Stat value={`${MAINNET_RUNS.length} / ${MAINNET_RUNS.length}`} label="mainnet intents settled or refunded, from Base, Ethereum, Arbitrum and OP and back out of QIE, every receipt linked below" />
       </Panel>
 
       <section className={styles.section}>

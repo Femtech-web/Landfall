@@ -136,6 +136,7 @@ In Angular you can also use the element without the component. Add `CUSTOM_ELEME
 |---|---|---|
 | `network` | `network` | `mainnet` or `testnet` (the sandbox) |
 | `kind` | `kind` | `arrive`, `pay` or `action` |
+| `source` | `source` | The chain the USDC leaves from: `base` (default), `ethereum`, `arbitrum` or `optimism`. The user can still change it |
 | `amount` | `amount` | USDC to prefill, such as `"25"` |
 | `to` | `to` | Arrive: the QIE address that receives the QUSDC and the QIE for gas |
 | `name` | `name` | Pay: the QIE ID, such as `shop.qie` |

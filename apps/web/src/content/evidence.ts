@@ -89,11 +89,47 @@ export interface MainnetRun {
   outcome: string;
   tone: "sea" | "brass" | "signal";
   detail: string;
-  txs: { label: string; chain: "base" | "ethereum" | "qie"; hash: string }[];
+  txs: { label: string; chain: "base" | "ethereum" | "arbitrum" | "optimism" | "qie"; hash: string }[];
 }
 
 /** Every mainnet intent run on 2026-11-27 (docs/results/mainnet/2026-11-27-stage1.md). */
 export const MAINNET_RUNS: MainnetRun[] = [
+  {
+    title: "From Arbitrum: Arrive, 0.5 USDC",
+    outcome: "Settled in 13.7 s",
+    tone: "sea",
+    detail: "Signed by a wallet holding no ETH on Arbitrum and no QIE; it received 0.475539 QUSDC and 0.02 QIE. Locked 1 s and settled 7 s after the quote, by block time.",
+    txs: [
+      { label: "lock", chain: "arbitrum", hash: "0x825351c8a50f2d31f982764aba5ca2fa49b38c07a6d05fc55905d2db5f6a6576" },
+      { label: "fill", chain: "qie", hash: "0x8cf91b5b0e941973673769035ea5cab6820bb05089a5d3c589542901aa302a71" },
+      { label: "claim", chain: "qie", hash: "0x00b5dd55b501631c507d594a37627c34cc931c643a60da59eae94d93863fdedf" },
+      { label: "redeem", chain: "arbitrum", hash: "0x6d07bd75d3e05e0e8aa77a80dee5c49c15c1d50152d5b47716f056688396b8b2" },
+    ],
+  },
+  {
+    title: "From OP Mainnet: Arrive, 0.5 USDC",
+    outcome: "Settled in 27.4 s",
+    tone: "sea",
+    detail: "The cheapest route so far: a 1.4% fee, gas included. The wallet held no ETH on OP and no QIE; it received 0.492976 QUSDC and 0.02 QIE.",
+    txs: [
+      { label: "lock", chain: "optimism", hash: "0x6ba333b2952aad5c4af0a45ea1e6a02727284a9f5d2d508bacfdf30e7cf7f5d1" },
+      { label: "fill", chain: "qie", hash: "0x239108b9f0b6c33ec3c36865f21bcb0f60885fdbf391b4ae72cc92a8a1cd893b" },
+      { label: "claim", chain: "qie", hash: "0x4c39a9b3dd50f63ea9d36378d56955ac334e778e64fdd0eefd2876198fe0d807" },
+      { label: "redeem", chain: "optimism", hash: "0xf68a66ac3642b01e7c77fa562c3f97b3f479d1f3e351be52964f32b947c63666" },
+    ],
+  },
+  {
+    title: "Pay a QIE ID: raynd15003.qie, 0.2 USDC",
+    outcome: "Settled in 20.8 s",
+    tone: "sea",
+    detail: "A free QIE ID claimed in QIE Wallet. The name resolved to the same address on both QIE endpoints before signing, and 0.191947 QUSDC reached it.",
+    txs: [
+      { label: "lock", chain: "base", hash: "0xf5e6311205c8163253299a86b94eaed70c5a40d97e43f24f7e5f6faa154231b7" },
+      { label: "fill", chain: "qie", hash: "0x04bbd3f87e5e7ecf45f3d3b9930dd95924ed52db50402b0a4e2e60147306c9a7" },
+      { label: "claim", chain: "qie", hash: "0xa04927bb15b8991edab4c2512285b2c481dc9b7d407dfbf1336d27cfde59bf71" },
+      { label: "redeem", chain: "base", hash: "0x516575782c2ad3b4bd5e0bc6b76ef98e6d517d8022d66a758b5e734326eff1cd" },
+    ],
+  },
   {
     title: "Leaving QIE: 0.5 QUSDC out to Base",
     outcome: "Settled in 93 s",
@@ -186,6 +222,12 @@ export const MAINNET_RUNS: MainnetRun[] = [
 
 /** Defects that only live conditions exposed. Each was fixed with a test that fails without the fix. */
 export const INCIDENTS: Incident[] = [
+  {
+    found: "Mainnet quotes",
+    label: "mainnet",
+    problem: "A change to keep health checks fast let a market-price refresh run on after the request that started it had answered. Cloudflare cancels such a request's I/O, so the refresh never settled, and from then on every quote and health check waited on it. The first QIE ID payment failed at the quote, before anything was signed.",
+    fix: "The caller that starts a refresh now waits for it; others are answered from the recent reading; a refresh still unsettled after 20 s is abandoned. The alarm keeps prices warm. Two tests reproduce a slow and a hung refresh.",
+  },
   {
     found: "Leaving QIE, mainnet",
     label: "mainnet",

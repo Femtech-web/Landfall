@@ -39,7 +39,7 @@ Verified against the live Imole contract on a QIE mainnet fork (validation B4): 
 3. Landfall's executor fixes its adapter set at deployment, so a new adapter ships with the next executor version. Existing intents are unaffected.
 4. Add the widget to your page with `kind="action"` and your adapter's fields.
 
-Applications approached so far: Imole (primary, solar installments) and Veriga (backup). An integration appears in the app only once its adapter is deployed and verified.
+On mainnet today: Imole's pay-as-you-go solar plans, through `ImoleAdapter`. An integration appears in the app only once its adapter is deployed and verified.
 
 ## Examples
 

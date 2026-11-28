@@ -45,7 +45,7 @@ function ModeBanner() {
           </span>
         ) : (
           <span>
-            <strong>Mainnet.</strong> {network.route}. Real USDC; Stage 1 caps apply.
+            <strong>Mainnet.</strong> {network.route}{DEPARTS[network.key] ? ", and back to Base" : ""}. Real USDC; Stage 1 caps apply.
           </span>
         )}
       </div>
@@ -111,7 +111,7 @@ export function Shell() {
         <div className={`container ${styles.footerInner}`}>
           <div className={styles.footerBrand}>
             <Wordmark />
-            <p>USDC from Base and Ethereum, finished on QIE. One signature, no bridge tabs, no gas token to find first.</p>
+            <p>USDC from Base, Ethereum, Arbitrum or OP, finished on QIE. One signature, no bridge tabs, no gas token to find first.</p>
           </div>
           <div className={styles.footerCols}>
             <div>

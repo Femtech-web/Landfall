@@ -70,6 +70,17 @@ const STEPS: Step[] = [
     ),
   },
   {
+    id: "leave",
+    title: "Leave QIE: send it back to Base",
+    time: "1 min",
+    body: (
+      <p>
+        Open <Link to="/app?direction=depart">Send → From QIE</Link> and send 0.5 tQUSDC back to Base Sepolia. QUSDC has no signature-based transfer, so this way you
+        approve and lock on QIE yourself, paid with the QIE delivered in step 2. The same hashlock and refunds apply, and USDC arrives on Base Sepolia.
+      </p>
+    ),
+  },
+  {
     id: "break",
     title: "Try to lose it",
     time: "3 min",
@@ -84,11 +95,12 @@ const STEPS: Step[] = [
   {
     id: "evidence",
     title: "Check the evidence",
-    time: "3 min",
+    time: "2 min",
     body: (
       <p>
-        The <Link to="/transparency">Transparency</Link> page separates local, fork, testnet and mainnet results. Fork suites run the contracts against real USDC on Base and
-        real QUSDC, QIE ID and Imole on QIE. The testnet campaigns are recorded with every transaction, failures included.
+        The <Link to="/transparency">Transparency</Link> page links every mainnet receipt: from Base and from Ethereum, into Imole, a forced fallback, and back out of QIE. It
+        separates local, fork, testnet and mainnet results. Fork suites run the contracts against real USDC on Base and real QUSDC, QIE ID and Imole on QIE, and every
+        defect that live conditions exposed is written up with its fix.
       </p>
     ),
   },

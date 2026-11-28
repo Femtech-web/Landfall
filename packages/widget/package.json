@@ -1,8 +1,32 @@
 {
   "name": "@uselandfall/widget",
   "version": "0.1.0",
-  "description": "Landfall's checkout widget for any web app: plain HTML, React and Next.js, Vue, Angular. USDC on Base in, a completed action on QIE out.",
+  "description": "Landfall's checkout widget for any web app (plain HTML, React and Next.js, Vue, Angular): USDC on Base, Ethereum, Arbitrum or OP in, a completed payment or action on QIE out.",
   "license": "MIT",
+  "author": "femtech-web",
+  "homepage": "https://landfall-nu.vercel.app/docs/widget",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Femtech-web/Landfall.git",
+    "directory": "packages/widget"
+  },
+  "bugs": {
+    "url": "https://github.com/Femtech-web/Landfall/issues"
+  },
+  "keywords": [
+    "qie",
+    "usdc",
+    "qusdc",
+    "checkout",
+    "payments",
+    "cross-chain",
+    "widget",
+    "react",
+    "vue",
+    "angular",
+    "nextjs",
+    "web-component"
+  ],
   "type": "module",
   "sideEffects": false,
   "files": [

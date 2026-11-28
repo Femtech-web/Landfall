@@ -40,7 +40,9 @@ The [widget guide](https://landfall-nu.vercel.app/docs/widget) shows every frame
 > - **Testnet:** Base Sepolia → QIE testnet runs the full system: contracts, the filler/relayer/keeper service, the SDK and the web app. Campaign `2026-11-27T0834Z` passed 10/10 scenarios with every transaction recorded, unwinds included. Defects that only live networks exposed are listed with their fixes in [`docs/validation`](docs/validation/README.md#t-testnet-rehearsal-gate-before-real-money).
 > - **Mainnet:** Stage 1 was deployed 2026-11-27, after both fork suites passed again at that day's blocks. Measured the same day (every hash, fee and balance change is in [`docs/results/mainnet`](docs/results/mainnet/2026-11-27-stage1.md)):
 >   - **Arrive** from USDC on Base settled in **25.7 s**, signed by a wallet holding no ETH and no QIE.
+>   - **Pay a QIE ID:** 0.2 USDC from Base to `raynd15003.qie`, a free ID claimed in QIE Wallet, settled in **20.8 s**.
 >   - **Arrive from USDC on Ethereum** settled in **36 s**, through the same filler. The fee was 7.1% of 1 USDC, almost all of it Ethereum gas.
+>   - **Arrive from Arbitrum** (0.5 USDC) settled in **13.7 s**; **from OP Mainnet** in **27.4 s**, with a 1.4% fee, gas included.
 >   - **A payment into Imole's public demo solar kit** settled in **25.5 s**.
 >   - **A failing action was delivered to the fallback**, and **a declined preview unwound**: the fill was refunded 5 s after its deadline.
 >   - The filler's ledger values every receipt at the price actually paid.
@@ -50,7 +52,7 @@ The [widget guide](https://landfall-nu.vercel.app/docs/widget) shows every frame
 >   - On testnet, from the CLI and the web app, a departure settled 19 s after the approval.
 >   - On mainnet, 0.5 QUSDC settled as 0.470146 USDC plus ETH for gas, in 93 s. That time includes a minute lost to a defect, since fixed.
 >   - Three live defects are written up with their fixes in [`docs/results/testnet/2026-11-27-depart`](docs/results/testnet/2026-11-27-depart/README.md) and [`docs/results/mainnet`](docs/results/mainnet/2026-11-27-stage1.md).
-> - **Source chains:** Base and Ethereum are live on mainnet, with the same caps. The filler, SDK, CLI and app also serve Arbitrum and OP Mainnet, plus the Sepolia testnets. Each chain is ready the moment its escrow is deployed with `scripts/deploy/deploy-source.sh`; a two-chain lifecycle test covers it.
+> - **Source chains:** Base, Ethereum, Arbitrum and OP Mainnet are live on mainnet, each with the same escrow, the same caps and a real intent settled from it. A further chain with Circle's USDC needs one script (`scripts/deploy/deploy-source.sh`) and a proven run before the app offers it.
 
 ## How it works
 
@@ -67,7 +69,7 @@ Landfall is trust-minimized against the filler and its own services. It is **not
 ```
 contracts/evm/                Foundry (solc 0.8.28, evm_version shanghai: QIE rejects Cancun opcodes)
   src/intent/                 Intent schema, id, window ordering
-  src/source/SourceEscrow.sol            Base and Ethereum (Arbitrum, OP ready): 3009 pull + hash time-lock
+  src/source/SourceEscrow.sol            Base, Ethereum, Arbitrum, OP Mainnet: 3009 pull + hash time-lock
   src/source/DepartEscrow.sol            QIE, for leaving QIE: the depositor's own lock + the same hash time-lock
   src/destination/DestinationExecutor.sol QIE: fill, execute-or-deliver settlement, refunds
   src/destination/QieNames.sol           on-chain QIE ID resolution
@@ -151,7 +153,7 @@ Fork targets use public RPCs by default; override them with `BASE_RPC_URL` and `
 The filler's own wallets are run from the CLI. Each command simulates first with `--dry-run`, and every live run records its transactions, fees and timings under `docs/results/baseline/`:
 
 ```bash
-pnpm --filter @landfall/cli landfall ops balances                       # every role on Base, Ethereum, BSC and QIE
+pnpm --filter @landfall/cli landfall ops balances                       # every role on Base, Ethereum, Arbitrum, OP, BSC and QIE
 pnpm --filter @landfall/cli landfall ops acquire-qie-bsc --bnb 0.0055    # BNB → wQIE (PancakeSwap) → QIE token bridge → native QIE
 pnpm --filter @landfall/cli landfall ops official-route --usdc 8         # Base USDC → CCTP → Ethereum → QIE bridge → vault → QUSDC
 pnpm --filter @landfall/cli landfall ops send --chain qie --from filler --to operator --amount 0.5
@@ -178,3 +180,7 @@ pnpm --filter @landfall/cli landfall recover --network testnet --file landfall-0
 pnpm --filter @landfall/cli landfall locks   --network testnet --depositor 0xYourAddress
 pnpm --filter @landfall/cli landfall refund  --network testnet --id 0xLockId --payer-key-file key.json
 ```
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

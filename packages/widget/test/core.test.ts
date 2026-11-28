@@ -8,9 +8,10 @@ beforeAll(defineWidget);
 
 describe("core: mountLandfallPay", () => {
   it("maps typed options to attributes, leaving absent options absent", () => {
-    expect(toAttributes({ network: "mainnet", kind: "action", adapter: "ImoleAdapter", planId: 2, gas: false, lock: true })).toEqual({
+    expect(toAttributes({ network: "mainnet", kind: "action", source: "ethereum", adapter: "ImoleAdapter", planId: 2, gas: false, lock: true })).toEqual({
       network: "mainnet",
       kind: "action",
+      source: "ethereum",
       adapter: "ImoleAdapter",
       "plan-id": "2",
       gas: "no",

@@ -11,7 +11,7 @@ import { type Hex, createWalletClient, defineChain, encodeFunctionData, isAddres
 import { privateKeyToAccount } from "viem/accounts";
 
 import { runCampaign } from "./campaign.js";
-import { type ChainName, type Role, acquireQieViaBsc, balances, cctpToEthereum, officialRoute, send, vaultMint } from "./ops.js";
+import { type CctpDestination, type ChainName, type Role, acquireQieViaBsc, balances, cctp, depositToL2, officialRoute, send, vaultMint } from "./ops.js";
 import { type NetworkName, ROOT, loadDepartNetwork, loadNetwork, sourceTransport } from "./networks.js";
 import { clientFor, finish, sendIntent } from "./run.js";
 
@@ -32,8 +32,10 @@ const HELP = `landfall: Landfall from the command line
 
 Operations on the mainnet operational wallets (recorded under docs/results/baseline; add --dry-run to simulate):
   landfall ops balances
-  landfall ops send --chain base|ethereum|bsc|qie --from <role> --to <role> --amount <x> [--token usdc]
-  landfall ops cctp --from <role> --to <role> --usdc <x>       USDC on Base → the recipient's address on Ethereum (filler pays the mint)
+  landfall ops send --chain base|ethereum|arbitrum|optimism|bsc|qie --from <role> --to <role> --amount <x> [--token usdc]
+  landfall ops cctp --from <role> --to <role> --usdc <x> [--dest ethereum|arbitrum|optimism] [--burn <base tx>]
+                                                              USDC on Base → the recipient's address there (filler pays the mint)
+  landfall ops deposit --chain arbitrum|optimism --from <role> --amount <eth>   ETH from Ethereum through the rollup's L1 bridge
   landfall ops acquire-qie-bsc --bnb <amount> [--slippage-bps 200]
   landfall ops official-route --usdc <amount> [--max-eth-base-fee <gwei>]   (waits for cheap Ethereum gas)
   landfall ops vault-mint                                     (the route's last step alone: WUSDC → QUSDC)
@@ -71,6 +73,8 @@ const { values, positionals } = parseArgs({
     usdc: { type: "string" },
     "slippage-bps": { type: "string" },
     "max-eth-base-fee": { type: "string" },
+    dest: { type: "string" },
+    burn: { type: "string" },
     "dry-run": { type: "boolean", default: false },
   },
 });
@@ -158,7 +162,8 @@ async function main() {
       else if (sub === "send") await send({ chain: values.chain as ChainName, from: values.from as Role, to: values.to as Role, amount: values.amount!, ...(values.token === "usdc" ? { token: "usdc" as const } : {}), dryRun });
       else if (sub === "acquire-qie-bsc") await acquireQieViaBsc({ bnb: values.bnb!, slippageBps: Number(values["slippage-bps"] ?? 200), dryRun });
       else if (sub === "vault-mint") await vaultMint({ dryRun });
-      else if (sub === "cctp") await cctpToEthereum({ usdc: values.usdc!, from: values.from as Role, to: values.to as Role, dryRun });
+      else if (sub === "cctp") await cctp({ usdc: values.usdc!, from: values.from as Role, to: values.to as Role, dest: (values.dest ?? "ethereum") as CctpDestination, dryRun, ...(values.burn ? { burn: values.burn as Hex } : {}) });
+      else if (sub === "deposit") await depositToL2({ chain: values.chain as "arbitrum" | "optimism", from: values.from as Role, amount: values.amount!, dryRun });
       else if (sub === "official-route") await officialRoute({ usdc: values.usdc!, dryRun, ...(values["max-eth-base-fee"] ? { maxEthBaseFeeGwei: Number(values["max-eth-base-fee"]) } : {}) });
       else console.log(HELP);
       break;

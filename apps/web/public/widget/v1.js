@@ -9,7 +9,7 @@
   const script = document.currentScript;
   const origin = script ? new URL(script.src).origin : location.origin;
   // Attribute → /embed query parameter.
-  const PARAMS = { network: "network", kind: "kind", amount: "amount", to: "to", name: "name", adapter: "adapter", invoice: "invoice", "plan-id": "planId", gas: "gas", lock: "lock" };
+  const PARAMS = { network: "network", kind: "kind", source: "source", amount: "amount", to: "to", name: "name", adapter: "adapter", invoice: "invoice", "plan-id": "planId", gas: "gas", lock: "lock" };
   const property = (attr) => attr.replace(/-(\w)/g, (_, c) => c.toUpperCase());
 
   class LandfallPay extends HTMLElement {

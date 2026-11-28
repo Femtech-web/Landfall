@@ -5,8 +5,9 @@ import type { SourceProfile } from "../../config/networks";
 import { ChainIcon } from "../../ui/ChainIcon";
 import styles from "./SendPage.module.css";
 
-/** "From [chain ▾]": where the USDC leaves from. Chains without an escrow yet are listed, but cannot be chosen. */
-export function ChainPicker({ sources, value, onChange }: { sources: SourceProfile[]; value: string; onChange(key: string): void }) {
+/** "From [chain ▾]": where the USDC leaves from. Only chains with a deployed escrow are offered. */
+export function ChainPicker({ sources: all, value, onChange }: { sources: SourceProfile[]; value: string; onChange(key: string): void }) {
+  const sources = all.filter((s) => s.live);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const current = sources.find((s) => s.key === value) ?? sources[0]!;

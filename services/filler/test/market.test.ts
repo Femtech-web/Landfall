@@ -39,18 +39,44 @@ describe("market data: cached, stale-aware, never optimistic", () => {
     expect(h.calls.qieUsd).toBe(2);
   });
 
-  it("can answer from a recent reading at once while it refreshes in the background", async () => {
+  it("answers other callers from a recent reading while one caller refreshes and waits for it", async () => {
     const h = harness();
-    const recent = new LiveMarket({ readers: h.readers, now: h.now, ttlMs: 60_000, serveStaleMs: 5 * 60_000 });
-    const first = await recent.read();
+    let hold: Promise<void> | null = null;
+    const readers = {
+      ...h.readers,
+      qieUsd: async () => {
+        if (hold) await hold;
+        return h.readers.qieUsd();
+      },
+    };
+    const market = new LiveMarket({ readers, now: h.now, ttlMs: 60_000, serveStaleMs: 5 * 60_000 });
+    const first = await market.read();
     h.advance(61_000);
-    expect(await recent.read()).toBe(first);
-    expect(h.calls.qieUsd).toBe(2);
-    await new Promise((r) => setTimeout(r, 0));
-    expect((await recent.read()).at).toBeGreaterThan(first.at);
-    h.advance(6 * 60_000);
-    const late = recent.read();
-    expect(await late).not.toBe(first);
+    let release!: () => void;
+    hold = new Promise((r) => (release = r));
+    const refresher = market.read();
+    expect(await market.read()).toBe(first);
+    release();
+    expect((await refresher).at).toBeGreaterThan(first.at);
+  });
+
+  it("abandons a refresh that never settles and answers from the last reading, then refreshes again", async () => {
+    const h = harness();
+    let stall = false;
+    const readers = {
+      ...h.readers,
+      qieUsd: async () => {
+        if (stall) await new Promise(() => undefined);
+        return h.readers.qieUsd();
+      },
+    };
+    const market = new LiveMarket({ readers, now: h.now, ttlMs: 60_000, serveStaleMs: 5 * 60_000, refreshTimeoutMs: 50 });
+    const first = await market.read();
+    h.advance(61_000);
+    stall = true;
+    expect(await market.read()).toBe(first);
+    stall = false;
+    expect((await market.read()).at).toBeGreaterThan(first.at);
   });
 
   it("replaces a failed source with its last good value while that is fresh, and says so", async () => {

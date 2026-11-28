@@ -14,7 +14,7 @@ Blocking checks run before any mainnet deployment. The free checks (B1, B4, B5) 
 | T | Testnet rehearsal: Base Sepolia → QIE testnet, before any real money | free (faucets) | **Run 2 passed 10/10**; runs 3–4 in progress (see below) |
 | B2 | Acquire native QIE for filler gas | ~$3 | Prepared |
 | B3 | Official onboarding journey, measured end to end | ~$10–20 | Prepared |
-| B6 | Outreach: Imole, Veriga, QIE | free | Drafts ready |
+| B6 | Outreach: Imole, QIE | free | Drafts ready |
 | B7 | First live loop on mainnet | ~$2 | After B2/B3 and contract review |
 
 Reproduce B1 and B4: `make validate`, or pin a recorded run with `BASE_FORK_BLOCK=62693026 QIE_FORK_BLOCK=12195126 make validate`. Recorded output: [`docs/results/fork-validation/`](../results/fork-validation/).
@@ -220,7 +220,7 @@ Then B2, B3 and B7 on mainnet.
 - **Leaving QIE: the redemption ran out of gas** (reverse route, testnet, 2026-11-27). On a departure the filler's source chain is QIE, and its source transport did not have the `eth_fillTransaction` guard its QIE destination transport has. Source writes on QIE now get the guard, 1.3× headroom and legacy type; the departure test runs through the quirk proxy and times out without the fix (`docs/results/testnet/2026-11-27-depart`).
 - **Leaving QIE: acceptance waited a minute** (reverse route, mainnet, 2026-11-27). The leaked-claim keeper read every destination block in full while holding the engine's lock: cheap on QIE, slow on Base. It now reads blocks only once a claim key behind an unsettled fill has sent a transaction; the departure test asserts no whole-block reads when nothing leaked.
 - **Leaving QIE: the mainnet ledger failed on Base's L1 fee** (reverse route, mainnet, 2026-11-27). Without viem's OP-stack formatter, `l1Fee` stayed a hex string. Base now uses viem's definition, the fee is coerced and stored records repaired; the test proxy emulates Base's receipts.
-- **Health checks timed out on a stale market** (mainnet, 2026-11-27). Once the 60 s market cache expired, the next health check or quote waited for a full refresh: up to 8 s, mostly 1,024 blocks of Ethereum fee history. The web app treated more than 6 s as offline and disabled Review. The fillers now answer from a reading up to 5 minutes old while refreshing it in the background (`serveStaleMs`, tested), and the web app waits 12 s.
+- **Health checks timed out on a stale market, and the first fix stalled quotes** (mainnet, 2026-11-27). Once the 60 s market cache expired, the next health check or quote waited for a full refresh: up to 8 s, mostly 1,024 blocks of Ethereum fee history. The web app treated more than 6 s as offline, and the web app now waits 12 s. The first fix refreshed in the background after the request had answered. Cloudflare cancels such I/O, so the refresh never settled and quotes hung. Now the caller that starts a refresh waits for it, others get the recent reading, a refresh unsettled after 20 s is abandoned, and the alarm keeps prices warm. Two tests cover a slow and a hung refresh.
 - **Gas for someone else's Arrive** (found by building Sureword on the public widget, 2026-11-27).
   - An Arrive to another address sent its QUSDC to the recipient, but the QIE for gas went back to the sender (`gasDropTo` was the fallback recipient). The recipient, who needs the gas, got none.
   - Fix: in the SDK, an Arrive's gas now goes to its recipient by default, with an explicit `gasDropTo` override. Contracts are unchanged: the executor never reverts on a native send and holds a refused one for the recipient to pull.
@@ -275,8 +275,6 @@ Measured against the same starting asset and outcome Landfall targets: **USDC on
 
 **Imole** (`Onegeex/IMOLE`, GitHub issue or X):
 > We're building Landfall for QIE Hackathon 3.0: one signature with USDC on Base completes an action on QIE. Your `ImolePAYG.pay` accepts payment from any address, so we built an adapter that pays a plan installment from Base (fork-tested against your live plan 1). Could we make one real $1 payment to a plan you choose, with your consent, and cite it in both submissions? We won't create plans or activity in your contract ourselves.
-
-**Veriga** (`angelraph/VERIQA`): the same request for `PaymentReceipts.payInvoice(merchant, amount, ref)`. Ask whether a router as payer affects their per-customer scoring.
 
 **QIE** (Discord / Telegram):
 1. Is a third-party route into QUSDC welcome?

@@ -76,8 +76,8 @@ function Hero() {
           <motion.div className={styles.route} {...rise(0.3)}>
             <span className={styles.routeLabel}>From</span>
             <div className={styles.routeChains}>
-              {network.sources.map((s) => (
-                <span key={s.key} className={`${styles.routeChain} ${s.live ? "" : styles.routeSoon}`} title={s.live ? `${s.name}: live` : `${s.name}: next`}>
+              {network.sources.filter((s) => s.live).map((s) => (
+                <span key={s.key} className={styles.routeChain} title={`${s.name}: live`}>
                   <ChainIcon chain={s.key} size={26} />
                 </span>
               ))}

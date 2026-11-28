@@ -7,10 +7,14 @@ export const DEFAULT_ORIGIN = "https://landfall-nu.vercel.app";
 
 export type LandfallNetwork = "mainnet" | "testnet";
 export type LandfallKind = "arrive" | "pay" | "action";
+/** Where the USDC leaves from. A chain without a deployed escrow on that network falls back to Base. */
+export type LandfallSource = "base" | "ethereum" | "arbitrum" | "optimism" | "baseSepolia" | "sepolia" | "arbitrumSepolia" | "optimismSepolia";
 
 export interface LandfallPayOptions {
   network: LandfallNetwork;
   kind: LandfallKind;
+  /** The chain the USDC leaves from; the user can still change it. Default: Base (Base Sepolia on testnet). */
+  source?: LandfallSource | undefined;
   /** USDC to prefill, as a decimal string. */
   amount?: string | undefined;
   /** Arrive: the QIE address that receives the QUSDC (and the QIE for gas). */
@@ -58,6 +62,7 @@ export const LANDFALL_EVENTS = { status: "landfall-status", submitted: "landfall
 export function toAttributes(options: LandfallPayOptions): Record<string, string> {
   const attributes: Record<string, string> = { network: options.network, kind: options.kind };
   const optional: [string, string | number | undefined][] = [
+    ["source", options.source],
     ["amount", options.amount],
     ["to", options.to],
     ["name", options.name],
@@ -97,7 +102,7 @@ export function loadLandfallWidget(origin: string = DEFAULT_ORIGIN): Promise<voi
 
 function apply(element: HTMLElement, options: LandfallPayOptions) {
   const next = toAttributes(options);
-  for (const name of ["network", "kind", "amount", "to", "name", "adapter", "invoice", "plan-id", "gas", "lock"]) {
+  for (const name of ["network", "kind", "source", "amount", "to", "name", "adapter", "invoice", "plan-id", "gas", "lock"]) {
     const value = next[name];
     if (value === undefined) {
       if (element.hasAttribute(name)) element.removeAttribute(name);

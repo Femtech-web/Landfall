@@ -12,10 +12,10 @@ const mount = (html: string) => {
 
 describe("<landfall-pay> (the hosted v1.js)", () => {
   it("renders its attributes into the embed URL", () => {
-    const el = mount(`<landfall-pay network="mainnet" kind="action" adapter="ImoleAdapter" plan-id="2" amount="0.2" lock></landfall-pay>`);
+    const el = mount(`<landfall-pay network="mainnet" kind="action" source="ethereum" adapter="ImoleAdapter" plan-id="2" amount="0.2" lock></landfall-pay>`);
     const src = frameSrc(el);
     expect(src.pathname).toBe("/embed");
-    expect(Object.fromEntries(src.searchParams)).toEqual({ network: "mainnet", kind: "action", adapter: "ImoleAdapter", planId: "2", amount: "0.2", lock: "" });
+    expect(Object.fromEntries(src.searchParams)).toEqual({ network: "mainnet", kind: "action", source: "ethereum", adapter: "ImoleAdapter", planId: "2", amount: "0.2", lock: "" });
   });
 
   it("follows attribute changes, once per batch, and never reloads for unchanged values", async () => {

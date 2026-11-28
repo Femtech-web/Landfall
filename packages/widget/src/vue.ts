@@ -1,6 +1,6 @@
 import { type PropType, defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-import { type LandfallKind, type LandfallNetwork, type LandfallPayOptions, type LandfallStatus, type LandfallSubmitted, type MountedLandfallPay, mountLandfallPay } from "./index.js";
+import { type LandfallKind, type LandfallNetwork, type LandfallPayOptions, type LandfallSource, type LandfallStatus, type LandfallSubmitted, type MountedLandfallPay, mountLandfallPay } from "./index.js";
 
 export type { LandfallPayOptions, LandfallStatus, LandfallSubmitted } from "./index.js";
 
@@ -10,6 +10,7 @@ export const LandfallPay = defineComponent({
   props: {
     network: { type: String as PropType<LandfallNetwork>, required: true },
     kind: { type: String as PropType<LandfallKind>, required: true },
+    source: String as PropType<LandfallSource>,
     amount: String,
     to: String,
     name: String,
@@ -30,6 +31,7 @@ export const LandfallPay = defineComponent({
     const options = (): LandfallPayOptions => ({
       network: props.network,
       kind: props.kind,
+      ...(props.source !== undefined ? { source: props.source } : {}),
       ...(props.amount !== undefined ? { amount: props.amount } : {}),
       ...(props.to !== undefined ? { to: props.to } : {}),
       ...(props.name !== undefined ? { name: props.name } : {}),

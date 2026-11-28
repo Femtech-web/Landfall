@@ -146,10 +146,12 @@ export class LiveMarket implements MarketSource {
     private readonly options: {
       ttlMs?: number;
       /**
-       * A reading past `ttlMs` but younger than this is served at once while a refresh runs in the background. A full
-       * refresh reads ~1,024 blocks of Ethereum fee history and took up to 8 s, which made health checks time out.
+       * While one caller refreshes a reading past `ttlMs`, others are answered at once from it if it is younger than
+       * this. A full refresh reads ~1,024 blocks of Ethereum fee history and took up to 8 s.
        */
       serveStaleMs?: number;
+      /** A refresh still unsettled after this is abandoned, and the last reading is used. Default 20 s. */
+      refreshTimeoutMs?: number;
       staleMs?: number;
       readers?: MarketReaders;
       /** Further source chains to price, by mainnet chain id (Base is always read). */
@@ -165,14 +167,35 @@ export class LiveMarket implements MarketSource {
   async read(): Promise<Market> {
     const age = this.cached ? this.now() - this.cached.at * 1000 : Number.POSITIVE_INFINITY;
     if (age < (this.options.ttlMs ?? 60_000)) return this.cached!;
-    this.inflight ??= this.refresh().finally(() => {
+    // The caller that starts a refresh always waits for it: a Worker cancels the I/O of a request that has already
+    // answered, and a refresh left running that way never settled, stalling every later read (mainnet, 2026-11-27).
+    if (this.inflight && age < (this.options.serveStaleMs ?? 0)) return this.cached!;
+    this.inflight ??= this.timed(this.refresh()).finally(() => {
       this.inflight = null;
     });
-    if (age < (this.options.serveStaleMs ?? 0)) {
-      this.inflight.catch(() => undefined);
-      return this.cached!;
+    try {
+      return await this.inflight;
+    } catch (error) {
+      if (this.cached) return this.cached;
+      throw error;
     }
-    return this.inflight;
+  }
+
+  private timed(refresh: Promise<Market>): Promise<Market> {
+    const limit = this.options.refreshTimeoutMs ?? 20_000;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`market refresh unsettled after ${limit} ms`)), limit);
+      refresh.then(
+        (market) => {
+          clearTimeout(timer);
+          resolve(market);
+        },
+        (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
+    });
   }
 
   private async refresh(): Promise<Market> {

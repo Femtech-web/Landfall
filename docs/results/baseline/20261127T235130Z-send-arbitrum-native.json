@@ -1,0 +1,1 @@
+{"operation":"send-arbitrum-native","startedAt":"2026-11-27T23:51:30.521Z","elapsedSeconds":3,"from":"filler","to":"deployer","amount":"0.00007","token":"ETH","steps":[{"at":"2026-11-27T23:51:33.632Z","chain":"arbitrum","step":"ETH filler → deployer","tx":"0x736b8ca22b415f898bdb39f216ae859df0bcaace29133e32fb47179f5f6dbb2b","feeNative":"0.00000042122 ETH","note":"0.00007 ETH"}]}

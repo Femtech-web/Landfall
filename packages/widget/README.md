@@ -1,6 +1,6 @@
 # @uselandfall/widget
 
-Landfall's checkout widget for any web app. Your user pays with USDC on Base, in one signature and with no gas; your app receives a completed action on QIE:
+Landfall's checkout widget for any web app. Your user pays with USDC on Base, Ethereum, Arbitrum or OP Mainnet, in one signature and with no gas; your app receives a completed action on QIE:
 - **Arrive:** QUSDC plus QIE for gas.
 - **Pay:** a payment to a QIE ID.
 - **Action:** a call into your contract.
@@ -56,6 +56,7 @@ From a bundler, `mountLandfallPay(container, options, { onStatus })` returns `{ 
 |---|---|
 | `network` | `mainnet` or `testnet` |
 | `kind` | `arrive`, `pay` or `action` |
+| `source` | The chain the USDC leaves from: `base` (default), `ethereum`, `arbitrum` or `optimism`; the user can still change it |
 | `amount` | USDC to prefill |
 | `to` | Arrive: the receiving QIE address |
 | `name` | Pay: the QIE ID |
