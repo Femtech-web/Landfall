@@ -24,19 +24,26 @@ The contract has no owner, no fees, no upgrade path and no oracle. It is unaudit
 
 ## How it uses Landfall
 
-Only through what any QIE application can use:
+Only through what any QIE application can use: Landfall's widget, installed from npm.
 
-```html
-<script src="https://landfall-nu.vercel.app/widget/v1.js"></script>
-<landfall-pay network="mainnet" kind="arrive" to="0xClient…" amount="25" gas="yes" lock></landfall-pay>
+```bash
+pnpm add @uselandfall/widget
 ```
 
-`src/ui/Landfall.tsx` adds that script tag, renders the element, and listens for its `landfall:status` events.
+```tsx
+import { LandfallPay } from "@uselandfall/widget/react";
+
+<LandfallPay network="mainnet" kind="arrive" to={client} amount="25" gas lock onStatus={(s) => s.phase === "landed" && refresh()} />
+```
+
+`src/ui/Landfall.tsx` renders that component and passes its status events on.
 - When the widget reports `landed`, Sureword re-reads the client's balance on QIE. It never acts on the event alone.
 - The client then moves the QUSDC into the reserve, or pays, in one QIE transaction.
 - The widget's QIE for gas pays for that transaction.
 
-Sureword imports nothing from Landfall's packages and calls no private API. It has its own `package.json` and lockfile, outside Landfall's workspace. It gets no special terms from Landfall's fillers.
+Sureword uses only the published `@uselandfall/widget` package and calls no private API. It has its own `package.json` and lockfile, outside Landfall's workspace. It gets no special terms from Landfall's fillers.
+
+The mainnet runs under Evidence used the widget's script tag. Since 2026-11-30 the app installs the npm package, which loads the same hosted widget and frame.
 
 ## QIE notes for application developers
 

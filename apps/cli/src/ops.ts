@@ -33,7 +33,8 @@ import { ROOT } from "./networks.js";
 
 export type Role = "deployer" | "filler" | "operator" | "tester" | "depart-operator";
 export type ChainName = "base" | "ethereum" | "bsc" | "qie" | "arbitrum" | "optimism";
-export type CctpDestination = "ethereum" | "arbitrum" | "optimism";
+export type CctpChain = "base" | "ethereum" | "arbitrum" | "optimism";
+export type CctpDestination = CctpChain;
 
 const qieChain = defineChain({ id: QIE.chainId, name: "QIE", nativeCurrency: { name: "QIE", symbol: "QIE", decimals: 18 }, rpcUrls: { default: { http: [...QIE.rpcUrls] } } });
 const CHAINS: Record<ChainName, { chain: Chain; rpcUrls: string[]; native: string }> = {
@@ -64,7 +65,8 @@ const A = {
   optimismL1Bridge: "0x99C9fc46f92E8a1c0deC1b1747d010903E884bE1" as Address,
 };
 const CCTP_DOMAIN = { ethereum: 0, optimism: 2, arbitrum: 3, base: 6 } as const;
-const USDC_ON: Record<CctpDestination, Address> = {
+const USDC_ON: Record<CctpChain, Address> = {
+  base: A.usdcBase,
   ethereum: A.usdcEthereum,
   arbitrum: SOURCE_CHAINS.arbitrum.usdc as Address,
   optimism: SOURCE_CHAINS.optimism.usdc as Address,
@@ -233,32 +235,34 @@ async function cheapEthereumGas(log: Log, maxGwei: number | undefined) {
  * Move USDC from Base to `to`'s address on Ethereum through CCTP, at standard finality (no fast-transfer fee). `from`
  * burns on Base; the filler submits the mint on Ethereum, so the recipient needs no ETH.
  */
-/** USDC on Base → the recipient's address on another CCTP chain, standard finality; the filler pays the mint there. */
-export async function cctp(options: { usdc: string; from: Role; to: Role; dest: CctpDestination; dryRun: boolean; burn?: Hex }) {
+/** USDC from one CCTP chain (Base by default) to the recipient's address on another, standard finality; the filler pays the mint. */
+export async function cctp(options: { usdc: string; from: Role; to: Role; dest: CctpChain; src?: CctpChain; dryRun: boolean; burn?: Hex }) {
   const { dest } = options;
-  const name = dest === "ethereum" ? "Ethereum" : dest === "arbitrum" ? "Arbitrum" : "OP Mainnet";
-  const log = new Log(`cctp-base-${dest}-${options.to}`, options.dryRun);
+  const src = options.src ?? "base";
+  const names: Record<CctpChain, string> = { base: "Base", ethereum: "Ethereum", arbitrum: "Arbitrum", optimism: "OP Mainnet" };
+  const name = names[dest];
+  const log = new Log(`cctp-${src}-${dest}-${options.to}`, options.dryRun);
   const amount = parseUnits(options.usdc, 6);
   const recipient = addressOf(options.to);
-  const baseWallet = signer("base", options.from);
+  const srcWallet = signer(src, options.from);
   const destWallet = signer(dest, "filler");
   const balance = () => reader(dest).readContract({ address: USDC_ON[dest], abi: erc20Abi, functionName: "balanceOf", args: [recipient] });
 
   // --burn resumes a transfer whose burn is already on Base (for example, when the mint failed for want of gas).
   if (options.burn) log.note("base", "resuming", `from the burn ${options.burn}`);
-  else await log.tx("base", `approve USDC → CCTP TokenMessenger (${options.from})`, () => baseWallet.writeContract({ address: A.usdcBase, abi: erc20Abi, functionName: "approve", args: [A.tokenMessenger, amount] }));
+  else await log.tx(src, `approve USDC → CCTP TokenMessenger (${options.from})`, () => srcWallet.writeContract({ address: USDC_ON[src], abi: erc20Abi, functionName: "approve", args: [A.tokenMessenger, amount] }));
   const burn =
     options.burn ??
-    (await log.tx("base", `CCTP depositForBurn → ${options.to} on ${name}`, () =>
-      baseWallet.writeContract({ address: A.tokenMessenger, abi: abi.messenger, functionName: "depositForBurn", args: [amount, CCTP_DOMAIN[dest], pad(recipient), A.usdcBase, pad("0x00"), 0n, 2_000] }),
+    (await log.tx(src, `CCTP depositForBurn → ${options.to} on ${name}`, () =>
+      srcWallet.writeContract({ address: A.tokenMessenger, abi: abi.messenger, functionName: "depositForBurn", args: [amount, CCTP_DOMAIN[dest], pad(recipient), USDC_ON[src], pad("0x00"), 0n, 2_000] }),
       `${options.usdc} USDC`,
     ));
   if (options.dryRun || !burn) return;
 
-  log.note("base", "waiting", "for Circle's attestation (standard transfers wait for Base finality)");
+  log.note(src, "waiting", `for Circle's attestation (standard transfers wait for ${names[src]} finality)`);
   const attested = await waitFor(
     "the CCTP attestation",
-    async () => (await (await fetch(`https://iris-api.circle.com/v2/messages/${CCTP_DOMAIN.base}?transactionHash=${burn}`)).json()) as { messages?: { status: string; message: Hex; attestation: Hex }[] },
+    async () => (await (await fetch(`https://iris-api.circle.com/v2/messages/${CCTP_DOMAIN[src]}?transactionHash=${burn}`)).json()) as { messages?: { status: string; message: Hex; attestation: Hex }[] },
     (r) => r.messages?.[0]?.status === "complete",
     60 * 60_000,
     20_000,

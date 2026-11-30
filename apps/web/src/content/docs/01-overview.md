@@ -14,7 +14,7 @@ The same protocol also runs the other way: QUSDC on QIE out to USDC on Base, wit
 
 ## How it works, in one paragraph
 
-You sign an EIP-3009 authorization for USDC on Base. The authorization's nonce is the intent's id, so the signature covers every field of the intent. A relayer locks the USDC in an escrow that has no owner, under a hashlock whose secret exists only in your browser. A filler delivers on QIE first: the output, gas for you, and gas for a one-time claim key. Your browser checks the fill on every QIE endpoint, then reveals the secret inside its own claim transaction. That transaction settles your intent and pays the filler's way back: the filler uses the now-public secret to collect your USDC on Base. If anything goes wrong before the reveal, the USDC is refunded on Base. After the reveal, settlement on QIE either executes your intent or delivers the QUSDC to you.
+You sign an EIP-3009 authorization for USDC on Base (or Ethereum, Arbitrum or OP; Base stands for all four here). The authorization's nonce is the intent's id, so the signature covers every field of the intent. A relayer locks the USDC in an escrow that has no owner, under a hashlock whose secret exists only in your browser. A filler delivers on QIE first: the output, gas for you, and gas for a one-time claim key. Your browser checks the fill on every QIE endpoint, then reveals the secret inside its own claim transaction. That transaction settles your intent and pays the filler's way back: the filler uses the now-public secret to collect your USDC on Base. If anything goes wrong before the reveal, the USDC is refunded on Base. After the reveal, settlement on QIE either executes your intent or delivers the QUSDC to you.
 
 ## Where to go next
 

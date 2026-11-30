@@ -1,6 +1,6 @@
 # Widget
 
-The widget puts Landfall inside your app: wallet connection, the review, the signature, live tracking and the recovery file. Your user pays with USDC on Base; your app receives a completed action on QIE.
+The widget puts Landfall inside your app: wallet connection, the review, the signature, live tracking and the recovery file. Your user pays with USDC on Base, Ethereum, Arbitrum or OP Mainnet; your app receives a completed action on QIE.
 - It is an iframe of this site's `/embed` route, so your page never handles the secret or the claim key.
 - It works the same in plain HTML, React, Next.js, Vue, Nuxt and Angular. Choose your framework once below, and every example on this page follows.
 
@@ -171,8 +171,8 @@ Events are progress, not proof. Before you ship an order, read the result on QIE
 
 **Where these are used** (all listed under [Integrations](/docs/integrations)):
 - `examples/basic-checkout`: a static shop page using Pay.
-- `examples/imole-integration`: an Action into Imole's public demo kit; the page reads `kitStatus` itself.
-- `examples/sureword`: a full application that funds reserves on QIE from Base through the widget.
+- `examples/imole-integration`: a Vue app paying an Action into Imole's public demo kit with `@uselandfall/widget/vue`; it prices the payment with `@uselandfall/sdk` and reads `kitStatus` itself.
+- `examples/sureword`: a full React application that funds reserves on QIE from Base through `@uselandfall/widget/react`.
 - [Live merchant demo](https://landfall-nu.vercel.app/widget/demo.html): an Action against the testnet sandbox merchant.
 
 ## Iframe only

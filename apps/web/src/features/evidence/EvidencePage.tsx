@@ -110,7 +110,7 @@ export function EvidencePage() {
       </header>
 
       <Panel tone="night" className={styles.stats}>
-        <Stat value="51 / 51" label="fork tests against real USDC, QUSDC, QIE ID and Imole" />
+        <Stat value="55 / 55" label="fork tests against real USDC, QUSDC, QIE ID and Imole" />
         <Stat value={settledTimes.length ? `${median(settledTimes)}s` : "–"} label={`median, signed to settled on testnet (${settledTimes.length} intents)`} />
         <Stat value={`${exposures.filter((r) => r.secretSeenOnlyInClaim).length} / ${exposures.length}`} label="testnet intents where the secret left only inside its own claim" />
         <Stat value={`${MAINNET_RUNS.length} / ${MAINNET_RUNS.length}`} label="mainnet intents settled or refunded, from Base, Ethereum, Arbitrum and OP and back out of QIE, every receipt linked below" />
@@ -195,15 +195,15 @@ export function EvidencePage() {
             <h3>Baseline: the official route, measured</h3>
             <p className={styles.muted}>
               USDC on Base → Circle's CCTP → Ethereum → QIE's stablecoin bridge → the QUSD vault. Measured with real funds on 2026-11-27: Circle's attestation took 20 min,
-              the bridge's mint on QIE about 5 min. In all, 25 min 40 s, seven transactions and three gas tokens, before buying any QIE. Every transaction is in
-              docs/results/baseline.
+              the bridge's mint on QIE about 5 min. In all, 25 min 40 s, seven transactions and three gas tokens, before buying any QIE. That was Circle's free
+              standard transfer; its Fast Transfer (0.01%) brings the best case to about 6 min. Every transaction is in docs/results/baseline.
             </p>
           </div>
           <div>
             <h3>Field notes: getting QIE for gas (2026-11-27)</h3>
             <p className={styles.muted}>
               Starting from a funded Bybit account, the project owner tried to put 20 QIE on QIE mainnet. QIE isn't listed on Bybit, so it took a second exchange, KYC
-              and 2FA. Then a 24-hour withdrawal hold. The backup goes through BSC: BNB for gas, a swap in a $1.5k pool, and QIE's token bridge (verified on-chain:
+              and 2FA, and that account's withdrawals were held for 24 hours after a security change. The backup goes through BSC: BNB for gas, a swap in a $1.5k pool, and QIE's token bridge (verified on-chain:
               23,463 QIE locked backs all 23,456 wQIE). QIE/USDT trades $216 a day on its busiest exchange. Landfall's gas drop exists because of this.
             </p>
           </div>

@@ -17,6 +17,8 @@ Changing any field changes the id. USDC then rejects your signature, so nobody c
 
 ## The sequence
 
+Base stands for whichever source chain you pay from: Base, Ethereum, Arbitrum or OP Mainnet. Each has its own escrow with the same rules.
+
 1. **Prepare.** Your browser asks the filler for a quote, generates the secret and a one-time claim key, and saves both before you sign.
 2. **Sign.** One EIP-712 signature: `ReceiveWithAuthorization` for exactly `amountIn`, payable only to the escrow, with the intent id as the nonce.
 3. **Lock (Base).** The relayer submits the lock and pays the gas. The escrow pulls the USDC and records the hashlock and expiry.

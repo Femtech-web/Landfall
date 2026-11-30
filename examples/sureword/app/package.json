@@ -1,7 +1,7 @@
 {
   "name": "sureword",
   "version": "0.1.0",
-  "description": "Sureword: backed commercial promises on QIE. A reference application that takes USDC from Base through Landfall's public widget.",
+  "description": "Sureword: backed commercial promises on QIE. A reference application that takes USDC from Base through Landfall's public widget, installed from npm.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
     "@fontsource-variable/fraunces": "5.3.0",
     "@fontsource-variable/public-sans": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
+    "@uselandfall/widget": "0.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "7.18.5",

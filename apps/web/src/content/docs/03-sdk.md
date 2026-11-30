@@ -1,21 +1,17 @@
 # SDK
 
-`@landfall/sdk` is the depositor-side client the web app and the CLI are built on. It holds the safety rules, so an integration cannot reveal a secret early by mistake.
+[`@uselandfall/sdk`](https://www.npmjs.com/package/@uselandfall/sdk) is the depositor-side client the web app and the CLI are built on. It holds the safety rules, so an integration cannot reveal a secret early by mistake. Most apps want the [widget](/docs/widget) instead; use the SDK to build your own interface, a bot or a backend.
+
+```bash
+npm install @uselandfall/sdk
+```
 
 ```ts
-import { HttpRelayer, LandfallClient, WebStorageStore } from "@landfall/sdk";
+import { HttpRelayer, LandfallClient, WebStorageStore, hostedConfig } from "@uselandfall/sdk";
 
-const client = new LandfallClient({
-  endpoints: {
-    source: { chainId: 84532, rpcUrls: ["https://sepolia.base.org"], escrow },
-    qie: { chainId: 1983, rpcUrls: ["https://rpc4testnet.qie.digital", "https://rpc5testnet.qie.digital"], executor },
-  },
-  usdcDomain: { name: "USDC", version: "2", chainId: 84532, verifyingContract: usdc },
-  qusdc,
-  qieIds: { free, paid },
-  relayer: new HttpRelayer("https://relayer.example"),
-  store: new WebStorageStore(localStorage),
-});
+// Landfall's deployed addresses ship with the package: "mainnet" or "testnet" (the sandbox), and the source chain.
+const { relayerUrl, ...config } = hostedConfig("mainnet", "base"); // or "ethereum", "arbitrum", "optimism"
+const client = new LandfallClient({ ...config, relayer: new HttpRelayer(relayerUrl), store: new WebStorageStore(localStorage) });
 
 // 1. Quote, generate the secret and claim key, persist them.
 const session = await client.prepare({
@@ -66,4 +62,6 @@ Each call reads both chains, then applies `decide`, the depositor's safety rules
 
 ## Storage and recovery
 
-Sessions are written before signing, and again before any claim is broadcast. `exportRecovery(session)` gives a file holding the intent, the secret and the claim key; `importRecovery(text)` verifies the file before use. In Node, `@landfall/sdk/node` adds a `FileStore` that writes atomically with mode 600.
+Sessions are written before signing, and again before any claim is broadcast. `exportRecovery(session)` gives a file holding the intent, the secret and the claim key; `importRecovery(text)` verifies the file before use. In Node, `@uselandfall/sdk/node` adds a `FileStore` that writes atomically with mode 600. `ChainReader.locksOf(address, fromBlock)` finds a depositor's locks with no file at all.
+
+The package also re-exports the protocol it speaks (intent hashing, typed data, chains and endpoints, contract ABIs) and `DEPLOYMENTS`, Landfall's addresses on mainnet and testnet. Entering from Ethereum costs more in gas: raise `maxFlatFee` (for example to `250_000n`) when you use it.

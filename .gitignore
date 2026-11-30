@@ -42,3 +42,8 @@ coverage/
 services/*/data/
 .vercel
 .env*
+
+# The published SDK copy (packages/sdk/npm/build.mjs)
+packages/sdk/npm/generated/
+packages/sdk/npm/LICENSE
+*.tgz

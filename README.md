@@ -9,32 +9,32 @@
 ### Your money arrives on QIE before anyone is paid for moving it.
 **The filler is repaid only with a secret your browser reveals after your delivery is on QIE.**
 
-[Live app](https://landfall-nu.vercel.app) · [12-minute guided tour](https://landfall-nu.vercel.app/tour) · [Every mainnet receipt](https://landfall-nu.vercel.app/transparency) · [Widget on npm](https://www.npmjs.com/package/@uselandfall/widget) · [Docs](https://landfall-nu.vercel.app/docs)
+[Live app](https://landfall-nu.vercel.app) · [12-minute guided tour](https://landfall-nu.vercel.app/tour) · [Every mainnet receipt](https://landfall-nu.vercel.app/transparency) · [Widget](https://www.npmjs.com/package/@uselandfall/widget) and [SDK](https://www.npmjs.com/package/@uselandfall/sdk) on npm · [Docs](https://landfall-nu.vercel.app/docs)
 
 [![CI](https://github.com/Femtech-web/Landfall/actions/workflows/ci.yml/badge.svg)](https://github.com/Femtech-web/Landfall/actions/workflows/ci.yml)
 [![Live check](https://github.com/Femtech-web/Landfall/actions/workflows/live-check.yml/badge.svg)](https://github.com/Femtech-web/Landfall/actions/workflows/live-check.yml)
 [![npm](https://img.shields.io/npm/v/@uselandfall/widget?label=%40uselandfall%2Fwidget&color=b9f26a)](https://www.npmjs.com/package/@uselandfall/widget)
+[![npm](https://img.shields.io/npm/v/@uselandfall/sdk?label=%40uselandfall%2Fsdk&color=b9f26a)](https://www.npmjs.com/package/@uselandfall/sdk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-b9f26a)](LICENSE)
 ![Tests](https://img.shields.io/badge/tests-235%20passing-b9f26a)
 ![Mainnet](https://img.shields.io/badge/mainnet-11%20intents%20·%205%20chains-4fe3d2)
 ![Contracts](https://img.shields.io/badge/contracts-no%20owner%20·%20no%20upgrade-4fe3d2)
 ![QIE](https://img.shields.io/badge/QIE-QUSDC%20·%20QIE%20ID%20·%20gas%20·%20Imole-4fe3d2)
 
-**QIE Hackathon 3.0 track:** DeFi & Financial Infrastructure
+**QIE Hackathon 3.0 tracks:** DeFi & Financial Infrastructure · Developer Infrastructure & Tooling
 
 </div>
 
-QIE is building the identity layer of Web3: one payment name for all your crypto, KYC done once in QIE Wallet, QUSDC as its dollar, and real applications on top. Every one of those starts from the same assumption: **the user's money is already on QIE.**
+QIE is building the infrastructure of digital trust: one payment name for all your crypto (QIE ID), KYC done once in QIE Wallet, QUSDC as its dollar, and real applications on top. **Landfall makes that infrastructure reachable for users and capital beyond QIE's own network**, from the USDC people already hold on Base, Ethereum, Arbitrum or OP Mainnet.
 
-We measured what it takes to get it there, on mainnet, with real money
-([the official route](docs/results/baseline/2026-11-27-official-route.md)):
-- **Seven transactions on three chains:** Base, Ethereum and QIE.
-- **Three gas tokens and two exchange accounts.** QIE isn't on Bybit, and MEXC held withdrawals for 24 hours ([how we got QIE gas](docs/results/baseline/2026-11-27-getting-qie-gas.md)).
-- **About 26 minutes:** 20 of them waiting for Circle's attestation and almost 5 for QIE's bridge operator.
+Today the way in is QIE's own stablecoin route, which we ran on mainnet with real money ([the official route, measured](docs/results/baseline/2026-11-27-official-route.md)):
+- **Seven transactions on three chains** (Base, Ethereum, QIE) and **three gas tokens** (ETH on Base, ETH on Ethereum, QIE), before the first payment.
+- **About 6 minutes at best from Base**, paying Circle's 0.01% fast transfer, since almost 5 of them are QIE's bridge operator. Our run took **26 minutes** on Circle's free standard transfer.
+- **QIE for gas is a separate errand.** Not every major exchange lists it (Bybit doesn't), so a newcomer needs one that does, or a swap and QIE's token bridge from BSC ([how we got ours](docs/results/baseline/2026-11-27-getting-qie-gas.md)).
 
-No third-party bridge or intent network serves QIE today.
+No third-party bridge or intent network served QIE when we checked.
 
-**Landfall makes it one signature and about half a minute, without asking the user to trust the party that moves the money.**
+**Landfall makes it one signature and about half a minute, gas included, without asking the user to trust the party that moves the money.**
 
 1. **You sign one USDC authorization** (EIP-3009) on Base, Ethereum, Arbitrum or OP Mainnet. It is not an approval, and it needs no ETH: a relayer submits it and pays the gas. Its nonce is the hash of the whole intent, so the signature covers every field.
 2. **The USDC is locked in an escrow with no owner**, under a hashlock whose secret exists only in your browser.
@@ -100,6 +100,11 @@ A [workflow](.github/workflows/live-check.yml) runs it every six hours: that is 
 ## Proven on mainnet
 
 Every hash, fee and balance change is in [`docs/results/mainnet/2026-11-27-stage1.md`](docs/results/mainnet/2026-11-27-stage1.md).
+
+**The count:**
+- **11 payments, settled by 45 transactions** of their own: locks, fills, claims, redeems and refunds. Three of the payments exercised failure paths on purpose.
+- **Across Base, Ethereum, Arbitrum, OP Mainnet, QIE and BSC**, Landfall's wallets, one-time claim keys included, had sent 112 mainnet transactions by 2026-11-30. Besides the 45, they cover the deployments, the measured official route, buying QIE gas through BSC, and moving our own funds between chains, such as [topping up the filler's USDC on Base](docs/results/baseline/) for departures.
+- **All 11 payments came from our own test wallets.** Landfall has no outside users yet.
 
 | # | What | Result |
 |---|---|---|
@@ -187,10 +192,13 @@ import { LandfallPay } from "@uselandfall/widget/react";
 Arrive and Pay need nothing deployed on your side. An app that wants the payment to call its own contract writes a small adapter. The [integration guide](https://landfall-nu.vercel.app/docs/integrations) shows the interface, how to fork-test it against your live contracts, and how an adapter ships with the next executor version.
 
 **Built on it, as an outside developer would:**
-- **[Sureword](examples/sureword/README.md)** ([live](https://sureword-neon.vercel.app)): backed commercial promises on QIE. It is a full application, with its own contracts, app, tests and mainnet evidence, that uses only the public widget. Building it found and fixed a real defect: gas for someone else's Arrive now goes to the recipient. It is a reference application, not part of this submission.
-- **[A static checkout page](examples/basic-checkout/README.md)** and **[an Imole top-up page](examples/imole-integration/README.md)**: plain HTML, verified on QIE through its public RPC.
+- **[Sureword](examples/sureword/README.md)** ([live](https://sureword-neon.vercel.app)): backed commercial promises on QIE. It is a full application, with its own contracts, app, tests and mainnet evidence, that uses only the published widget (`@uselandfall/widget/react`). Building it found and fixed a real defect: gas for someone else's Arrive now goes to the recipient. It is a reference application, not part of this submission.
+- **[An Imole top-up app](examples/imole-integration/README.md)** in Vue: `@uselandfall/widget/vue` for the payment, `@uselandfall/sdk` for Landfall's addresses and a live itemized price before any wallet connects.
+- **[A static checkout page](examples/basic-checkout/README.md)** in plain HTML, with the hosted script and no build step.
 
-**The SDK** (`packages/sdk`) is the depositor's side: prepare, authorize, track, reveal (through `decide.ts`), retry and recover. The site, the widget and the CLI all use it.
+Each one checks the outcome on QIE through its public RPC rather than trusting the widget's events.
+
+**The SDK**, on npm as [`@uselandfall/sdk`](https://www.npmjs.com/package/@uselandfall/sdk), is the depositor's side: prepare, authorize, track, reveal (through `decide.ts`), retry and recover, with Landfall's deployed addresses built in (`hostedConfig("mainnet", "arbitrum")`). The site, the widget and the CLI all use it.
 
 ## Checked and attacked
 
@@ -264,6 +272,20 @@ The hosted services are a filler, relayer and keeper per network and direction, 
 - [testnet](https://landfall-filler-testnet.truly-learning-app.workers.dev/v1/health);
 - [testnet, leaving QIE](https://landfall-filler-testnet-depart.truly-learning-app.workers.dev/v1/health).
 
+## The first 90 days
+
+Targets, not results. They track the milestones the hackathon's second payout is measured on.
+
+| Days | Milestone | Measured by |
+|---|---|---|
+| 1–30 | An independent review of the three contracts, then Stage 2 caps on a fresh deployment | The published review, the new addresses |
+| 1–30 | The widget and SDK offered to QIE apps: Hackathon 3 projects, Imole, QIE ID resellers | Integrations live on mainnet |
+| 31–60 | Three QIE apps taking payments through Landfall, and the first 100 paying wallets that aren't ours | The public ledger, and the chain |
+| 31–60 | Rebalancing automated through QIE's official route, timed to cheap Ethereum gas | Recorded cycles |
+| 61–90 | A second filler operator, and repeat users paying QIE IDs and apps | The public ledger |
+
+**Sustainability.** Every fee covers its own network costs plus a margin, and the filler's books are public. Apps integrate for free. The business grows with volume, not with subsidies.
+
 ## Limits
 
 1. **Unaudited and capped.** 2 USDC per intent, 50 USDC open, immutable, until an independent review.
@@ -272,6 +294,8 @@ The hosted services are a filler, relayer and keeper per network and direction, 
 4. **Leaving QIE is Arrive only, to Base,** and takes two QIE transactions, because QUSDC has no signature-based transfer.
 5. **QUSDC's custody is QIE's.** Landfall's hash time-lock cannot change who controls QIE's bridge.
 6. **Public RPC endpoints.** The hosted fillers read through public providers, which rate-limit. Reads fall back across providers, and no money waits on them: a stalled filler means no fill, then a refund.
+7. **Liquidity is ours, and finite.** The filler holds a few QUSDC on QIE and a few USDC on Base. A payment larger than what it holds is refused at the quote, before anything is signed.
+8. **No outside users yet.** Every mainnet payment so far was made by our own test wallets.
 
 ## Roadmap
 
@@ -285,11 +309,13 @@ The hosted services are a filler, relayer and keeper per network and direction, 
 
 ## Hackathon
 
-- **Track:** DeFi & Financial Infrastructure: payments and remittance rails that move real value on chain. Landfall is also developer infrastructure: an npm widget, an SDK and an adapter interface for QIE apps.
+- **Tracks:**
+  - **DeFi & Financial Infrastructure:** "payments… remittance… tools that move real value on-chain". Landfall moves real USDC into QIE and back, on mainnet.
+  - **Developer Infrastructure & Tooling:** "SDKs, APIs". Landfall ships a widget and an SDK on npm, a public quote API and an adapter interface for QIE apps.
 - **On QIE, mainnet:** QUSDC, QIE IDs (both registries), QIE gas delivery and an independent QIE app (Imole), with 11 settled or refunded mainnet intents. Every one is checkable from the chain with `node scripts/check-live.mjs`.
 - **Built during the hackathon:** every commit is from 2026-11-27 on; the build window ran 2026-08-01 to 11-30.
 - **AI-assisted:** written with Claude Code. The design, the scope and every decision on what to deploy and spend were the author's.
-- **Libraries and tools:** Solidity 0.8.28 with Foundry, forge-std and OpenZeppelin Contracts; TypeScript with viem, Hono and Vitest; React 19, React Router, Motion and Vite for the site; Cloudflare Workers and Durable Objects for the hosted fillers; Circle's CCTP, used only to move the test wallets' own USDC between chains.
+- **Libraries and tools:** Solidity 0.8.28 with Foundry, forge-std and OpenZeppelin Contracts; TypeScript with viem, Hono and Vitest; React 19, React Router, Motion and Vite for the site; Cloudflare Workers and Durable Objects for the hosted fillers; Circle's CCTP, in the measured official route and to move our own wallets' USDC between chains.
 - **Business model:** every intent's fee covers its real network costs plus a small margin (at least 0.002 USDC), and the filler's books are public. Merchants and apps integrate for free.
 
 ## Repository
@@ -298,7 +324,7 @@ The hosted services are a filler, relayer and keeper per network and direction, 
 |---|---|
 | `contracts/evm/` | `SourceEscrow`, `DepartEscrow`, `DestinationExecutor`, `QieNames`, `ImoleAdapter`; offline and fork suites |
 | `packages/protocol/` | The intent schema, ids, secrets, typed data, chains and endpoints, byte-identical to the contracts |
-| `packages/sdk/` | The depositor's client: prepare, sign, track, the reveal rules (`decide.ts`), recovery files |
+| `packages/sdk/` | `@uselandfall/sdk`: the depositor's client (prepare, sign, track, the reveal rules in `decide.ts`, recovery files), with Landfall's addresses built in |
 | `packages/widget/` | `@uselandfall/widget`: plain HTML, React and Next.js, Vue, Angular |
 | `packages/testkit/` | Local chains and misbehaving RPC proxies |
 | `services/filler/` | The filler, relayer and keeper: quotes, locks, fills, redeems, refunds, resubmits leaked claims; Node or Cloudflare |

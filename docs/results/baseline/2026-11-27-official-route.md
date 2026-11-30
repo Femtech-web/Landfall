@@ -27,9 +27,11 @@
 | Gas tokens needed | **3**: ETH on Base, ETH on Ethereum, QIE |
 | Gas paid | Base about $0.0017; **Ethereum 0.00058936 ETH, about $1.02**; QIE about 0.00017 QIE, about $0.00003 |
 | Fees to bridges | 0: CCTP standard transfers are free, and QIE's bridge charges none |
-| Exchange accounts needed for the gas tokens | **2**: Bybit (ETH on Ethereum and Base, BNB) and MEXC or the BSC route (QIE: not on Bybit) |
+| Exchange accounts needed for the gas tokens | **2** in our case: Bybit (ETH on Ethereum and Base, BNB) and MEXC or the BSC route, because Bybit doesn't list QIE. A user whose exchange lists QIE needs one |
 
 **Ethereum gas was a spike.** The Ethereum leg cost about $1.02 because its base fee rose from 0.049 gwei at 11:37 UTC to 2.1 gwei at 12:37 UTC, just as the transactions landed. At the earlier base fee the same three transactions would have cost about $0.03. A user crossing on a different hour pays a different price; the filler, which controls when it rebalances, can wait (`--max-eth-base-fee`).
+
+**The best case is faster than our run.** We used Circle's free standard transfer, which waits for Base finality. Circle's Fast Transfer charges 0.01% from Base and attests in seconds ([Circle: fees](https://developers.circle.com/cctp/concepts/fees)). With it, the same seven transactions would take roughly 6 minutes, most of it QIE's bridge operator. Quote that, not 26 minutes, as the fair comparison. The transaction count, the three gas tokens and the QIE-gas errand stay the same either way.
 
 **Our failure, recorded rather than hidden.** The first QIE approve was sent through plain viem, which prepares transactions with QIE's `eth_fillTransaction`. QIE answers that with the intrinsic gas only, so the approve ran out of gas and reverted. Landfall's filler already guarded against this. The CLI now uses the same shared transport guard (`qieHttp` in `@landfall/protocol`), and the retry succeeded.
 

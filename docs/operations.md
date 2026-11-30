@@ -76,6 +76,19 @@ pnpm --filter @landfall/cli landfall ops official-route --usdc 8         # Base 
 The official route is both the baseline measurement and the filler's rebalancing cycle. Whether the filler pays for
 itself is answered from its own receipts at `GET /v1/economics`, explained in [`economics`](economics/README.md).
 
+## When the filler runs out
+
+Each direction fills from one balance: QUSDC on QIE for arrivals, USDC on Base for departures. Every quote reads that
+balance live and refuses with `insufficient filler inventory` when the payment wouldn't fit, so the user sees the
+refusal before signing anything. Two payments quoted at once can both pass the check. The second fill then fails, the
+browser never reveals, and both sides refund after their deadlines, as in any unfilled intent. No funds are stranded.
+
+The QIE gas the filler drops on arrival works the same way: without it the fill reverts, then refunds.
+
+To refill, move inventory back across: `ops official-route` for QUSDC on QIE, or `ops cctp --dest base` to gather USDC
+on Base from the other chains. Arrivals spend QUSDC and earn USDC on the source chains; departures do the reverse.
+Each direction therefore partly refills the other.
+
 ## Recover an intent without the website or the service
 
 ```bash

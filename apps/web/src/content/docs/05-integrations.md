@@ -1,6 +1,6 @@
 # Integrations
 
-Most QIE applications need nothing on chain to accept USDC from Base:
+Most QIE applications need nothing on chain to accept USDC from Base, Ethereum, Arbitrum or OP Mainnet:
 - **Arrive** delivers QUSDC and QIE for gas to any address, and the app takes it from there.
 - **Pay** delivers QUSDC to the address a QIE ID points to.
 
@@ -46,7 +46,7 @@ On mainnet today: Imole's pay-as-you-go solar plans, through `ImoleAdapter`. An 
 | Example | Uses | What it shows |
 |---|---|---|
 | `examples/basic-checkout` | Pay, plain HTML | A shop page that marks an order paid only when its own QUSDC balance on QIE rises |
-| `examples/imole-integration` | Action (`ImoleAdapter`), plain HTML | Topping up Imole's public demo solar kit, read back from `kitStatus` on QIE |
-| `examples/sureword` ([live](https://sureword-neon.vercel.app)) | Arrive, React | A complete application: backed commercial promises on QIE, with reserves funded from Base. It uses the widget like any outside developer, with its own lockfile and no access to Landfall's internals. Its recorded runs on testnet and mainnet are in `examples/sureword/docs/results` |
+| `examples/imole-integration` | Action (`ImoleAdapter`), Vue with `@uselandfall/widget` and `@uselandfall/sdk` | Topping up Imole's public demo solar kit from any of the four chains, with a live itemized price, read back from `kitStatus` on QIE |
+| `examples/sureword` ([live](https://sureword-neon.vercel.app)) | Arrive, React with `@uselandfall/widget` | A complete application: backed commercial promises on QIE, with reserves funded from Base. It uses the widget like any outside developer, with its own lockfile and no access to Landfall's internals. Its recorded runs on testnet and mainnet are in `examples/sureword/docs/results` |
 
 Each example is labelled with what it is: a reference integration, not a partnership. Imole's demo kit is the one its README opens to public payments.

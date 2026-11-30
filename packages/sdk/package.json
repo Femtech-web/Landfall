@@ -10,7 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:npm": "node npm/build.mjs"
   },
   "dependencies": {
     "@landfall/protocol": "workspace:*",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@landfall/testkit": "workspace:*",
     "@types/node": "22.20.7",
+    "esbuild": "0.25.12",
     "typescript": "5.9.3",
     "vitest": "3.2.7"
   }

@@ -1,0 +1,26 @@
+{
+  "name": "imole-integration",
+  "version": "0.1.0",
+  "description": "Pay toward Imole's public demo solar kit on QIE from USDC on Base, Ethereum, Arbitrum or OP, with Landfall's widget and SDK from npm.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@uselandfall/sdk": "0.1.0",
+    "@uselandfall/widget": "0.1.0",
+    "viem": "2.58.7",
+    "vue": "3.5.45"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.11",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vue-tsc": "3.3.14"
+  },
+  "license": "MIT"
+}

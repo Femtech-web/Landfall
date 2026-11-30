@@ -1,0 +1,50 @@
+{
+  "operation": "cctp-optimism-base-filler",
+  "startedAt": "2026-11-30T07:57:33.000Z",
+  "elapsedSeconds": 1290,
+  "from": "filler",
+  "to": "filler",
+  "recipient": "0xa1185f9266AB006501D7809d71741cD6b00fA04d",
+  "dest": "base",
+  "usdc": "0.5",
+  "minted": "0.5",
+  "note": "Recorded by hand from the chain: the CLI's receipt wait for the Base mint timed out after the transaction was mined, so it never wrote this file. Times are block timestamps.",
+  "steps": [
+    {
+      "at": "2026-11-30T07:57:33.000Z",
+      "chain": "optimism",
+      "step": "approve USDC \u2192 CCTP TokenMessenger (filler)",
+      "tx": "0xcc8bcde29cbc96ab02af5a7eb5fea3761fadd15b48c423c04d57b89dbdefb2fa",
+      "feeNative": "0.000000059041061976 ETH",
+      "note": ""
+    },
+    {
+      "at": "2026-11-30T07:57:35.000Z",
+      "chain": "optimism",
+      "step": "CCTP depositForBurn \u2192 filler on Base",
+      "tx": "0xbcf92fd0f95b2148fba32d55c4689ddb79001f2d5c8581984830a654486a90e2",
+      "feeNative": "0.000000111554711777 ETH",
+      "note": "0.5 USDC"
+    },
+    {
+      "at": "2026-11-30T07:57:35.000Z",
+      "chain": "optimism",
+      "step": "waiting",
+      "note": "for Circle's attestation (standard transfers wait for OP Mainnet finality)"
+    },
+    {
+      "at": "2026-11-30T08:19:03.000Z",
+      "chain": "base",
+      "step": "CCTP receiveMessage (mint USDC, sent by the filler)",
+      "tx": "0xca138399d51711462e276815686b69a1b67c9b02b1524aec5bd67a3263d9a78e",
+      "feeNative": "0.000000930572731508 ETH",
+      "note": ""
+    },
+    {
+      "at": "2026-11-30T08:19:03.000Z",
+      "chain": "base",
+      "step": "minted",
+      "note": "0.5 USDC to filler (0xa1185f9266AB006501D7809d71741cD6b00fA04d)"
+    }
+  ]
+}

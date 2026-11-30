@@ -1,0 +1,21 @@
+{
+  "name": "@uselandfall/sdk",
+  "version": "0.1.0",
+  "description": "Landfall's depositor-side client: quote, authorize with one USDC signature, track, settle and recover intents that finish on QIE. Ships with Landfall's deployed addresses.",
+  "license": "MIT",
+  "author": "femtech-web",
+  "homepage": "https://landfall-nu.vercel.app/docs/sdk",
+  "repository": { "type": "git", "url": "git+https://github.com/Femtech-web/Landfall.git", "directory": "packages/sdk" },
+  "bugs": { "url": "https://github.com/Femtech-web/Landfall/issues" },
+  "keywords": ["qie", "usdc", "qusdc", "cross-chain", "intents", "htlc", "eip-3009", "sdk", "payments"],
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "files": ["dist", "README.md", "LICENSE"],
+  "exports": {
+    ".": { "types": "./dist/types/sdk/npm/index.d.ts", "import": "./dist/index.js" },
+    "./node": { "types": "./dist/types/sdk/npm/node.d.ts", "import": "./dist/node.js" }
+  },
+  "dependencies": { "viem": "^2.58.7" },
+  "publishConfig": { "access": "public" }
+}

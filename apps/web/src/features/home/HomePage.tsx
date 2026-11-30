@@ -63,7 +63,7 @@ function Hero() {
           </motion.h1>
           <motion.p className={styles.lede} {...rise(0.14)}>
             One signature turns the USDC people already hold into a finished action on QIE: arrive with QUSDC and gas, pay a QIE ID, or pay inside a QIE
-            app. No bridge, no gas token to buy first, nothing that can get stuck.
+            app. No bridge, no gas token to buy first, and a refund anyone can trigger if anything stalls.
           </motion.p>
           <motion.div className={styles.ctas} {...rise(0.22)}>
             <ButtonLink to="/app" size="lg">
@@ -126,7 +126,7 @@ const MODES = [
 ];
 
 const TODAY = [
-  "Burn USDC on Base through Circle's CCTP, then wait for the attestation (20 min measured)",
+  "Burn USDC on Base through Circle's CCTP, then wait for the attestation (seconds with Fast Transfer, 20 min on standard)",
   "Mint the USDC on Ethereum, approve it, and lock it on QIE's stablecoin bridge (Ethereum gas)",
   "Wait for the bridge to mint on QIE (about 5 min measured)",
   "Buy QIE for gas somewhere that lists it, and get it to QIE",
@@ -236,7 +236,8 @@ export function HomePage() {
               ))}
             </ol>
             <p className={styles.footnote}>
-              Measured on mainnet on 2026-11-27: three chains, three gas tokens, seven transactions, and 25 min 40 s for the bridge path alone, before buying any QIE.
+              Measured on mainnet on 2026-11-27: three chains, three gas tokens, seven transactions. About 6 min at best with Circle's Fast Transfer; our run took
+              25 min 40 s on the free standard transfer. Before any of it, QIE for gas.
             </p>
           </div>
           <div className={styles.withLandfall}>

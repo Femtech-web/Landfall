@@ -1,0 +1,51 @@
+:root {
+  --bg: #f6f4ee;
+  --card: #ffffff;
+  --ink: #1b1d17;
+  --muted: #5f6457;
+  --line: #dcdccf;
+  --sun: #e0a100;
+  --on: #2f7d4a;
+  --off: #9a5b12;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12140f;
+    --card: #1b1e17;
+    --ink: #eef0e6;
+    --muted: #a3a895;
+    --line: #30352a;
+    --sun: #f2c14e;
+    --on: #7ccf95;
+    --off: #e6a65c;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 16px 64px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 36px; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+.tag { font: 600 12px/1 ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.tag.spaced { margin-top: 18px; }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; margin: 10px 0 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 18px; }
+.kit { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.sun { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, var(--sun) 45%, transparent 47%); box-shadow: 0 0 0 6px color-mix(in srgb, var(--sun) 18%, transparent); }
+.sun.off { filter: grayscale(1); opacity: 0.45; }
+.state { font: 600 13px/1 ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; margin: 0; }
+.state.on { color: var(--on); }
+.state.off { color: var(--off); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 14px 0 0; font-size: 14.5px; }
+dt { color: var(--muted); }
+dd { margin: 0; font-family: ui-monospace, monospace; }
+dt.sub, dd.sub { font-size: 13px; color: var(--muted); }
+dt.sub { padding-left: 12px; }
+.note { font-size: 13.5px; color: var(--muted); margin: 14px 0 0; }
+.note.tight { margin-top: 6px; }
+.log { font: 12.5px/1.6 ui-monospace, monospace; white-space: pre-wrap; color: var(--muted); min-height: 40px; margin-top: 10px; }
+.chains { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chains button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+.chains button.active { border-color: var(--sun); background: color-mix(in srgb, var(--sun) 16%, transparent); }
+.chains button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+a { color: inherit; }

@@ -6,7 +6,7 @@ No. It is a hashlocked exchange with a filler, trust-minimized against the fille
 **Did Landfall invent cross-chain swaps?**
 No. Hashlocked swaps and intent-based fillers are well established. Landfall's contribution is fitting them to QIE: delivery into QIE IDs and QIE applications, gas included, recovery without any server, and the checks that QIE's endpoints and QUSDC's custody require.
 
-**Why do I not need ETH on Base?**
+**Why do I not need ETH on the chain I pay from?**
 You sign an authorization. The relayer submits the lock and pays its gas, and the filler funds the claim on QIE.
 
 **Why QUSDC and not USDC on QIE?**

@@ -7,10 +7,11 @@ import { Shell } from "./Shell";
 
 // Pages that bring the SDK, the markdown renderer or recorded evidence load on demand, keeping the home page light.
 export const router = createBrowserRouter([
-  { path: "/embed", lazy: () => import("../features/embed/EmbedPage").then((m) => ({ Component: m.EmbedPage })), errorElement: <RouteError /> },
+  { path: "/embed", lazy: () => import("../features/embed/EmbedPage").then((m) => ({ Component: m.EmbedPage })), errorElement: <RouteError />, hydrateFallbackElement: <div /> },
   {
     element: <Shell />,
     errorElement: <RouteError />,
+    hydrateFallbackElement: <div />,
     children: [
       { index: true, element: <HomePage /> },
       { path: "app", lazy: () => import("../features/send/SendPage").then((m) => ({ Component: m.SendPage })) },
