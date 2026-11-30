@@ -41,6 +41,8 @@ coverage/
 
 # ---- service state ----
 services/*/data/
+.wrangler/
+**/broadcast/**/dry-run/
 .vercel
 .env*
 
