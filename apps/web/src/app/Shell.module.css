@@ -190,7 +190,7 @@
 
 .footerCols {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--space-5);
 }
 
@@ -204,6 +204,7 @@
   color: var(--night-ink);
   text-decoration: none;
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .footerCols a:hover {

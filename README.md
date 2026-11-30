@@ -9,7 +9,7 @@
 ### Your money arrives on QIE before anyone is paid for moving it.
 **The filler is repaid only with a secret your browser reveals after your delivery is on QIE.**
 
-[Live app](https://landfall-nu.vercel.app) · [12-minute guided tour](https://landfall-nu.vercel.app/tour) · [Every mainnet receipt](https://landfall-nu.vercel.app/transparency) · [Widget](https://www.npmjs.com/package/@uselandfall/widget) and [SDK](https://www.npmjs.com/package/@uselandfall/sdk) on npm · [Docs](https://landfall-nu.vercel.app/docs)
+[Demo video](https://youtu.be/L5W-15oTZ_w) · [Live app](https://landfall-nu.vercel.app) · [12-minute guided tour](https://landfall-nu.vercel.app/tour) · [Every mainnet receipt](https://landfall-nu.vercel.app/transparency) · [Widget](https://www.npmjs.com/package/@uselandfall/widget) and [SDK](https://www.npmjs.com/package/@uselandfall/sdk) on npm · [Docs](https://landfall-nu.vercel.app/docs)
 
 [![CI](https://github.com/Femtech-web/Landfall/actions/workflows/ci.yml/badge.svg)](https://github.com/Femtech-web/Landfall/actions/workflows/ci.yml)
 [![Live check](https://github.com/Femtech-web/Landfall/actions/workflows/live-check.yml/badge.svg)](https://github.com/Femtech-web/Landfall/actions/workflows/live-check.yml)
@@ -21,7 +21,7 @@
 ![Contracts](https://img.shields.io/badge/contracts-no%20owner%20·%20no%20upgrade-4fe3d2)
 ![QIE](https://img.shields.io/badge/QIE-QUSDC%20·%20QIE%20ID%20·%20gas%20·%20Imole-4fe3d2)
 
-**QIE Hackathon 3.0 tracks:** DeFi & Financial Infrastructure · Developer Infrastructure & Tooling
+**QIE Hackathon 3.0:** Developer Infrastructure & Tooling (also fits DeFi & Financial Infrastructure)
 
 </div>
 
@@ -304,14 +304,17 @@ Targets, not results. They track the milestones the hackathon's second payout is
 | Next | **An independent review, then higher caps.** The caps are immutable, so higher limits mean a new deployment, made only after review. |
 | Next | **More QIE applications through adapters,** each fork-tested against the app's live contracts and shipped with the next executor version. |
 | Then | **More fillers,** so intents can name any of several, and a public quote board between them. |
-| Then | **Leaving QIE to every source chain,** not only Base, and Pay to a name on the way out. |
+| Then | **Leaving QIE to every source chain,** not only Base, and Pay to a name on the way out. The QIE escrow already accepts any destination; each new one needs an executor, a filler and inventory there. |
+| Then | **USDT in, QUSDC out.** Where a chain's USDT lacks the EIP-3009 signature Landfall uses, the payer gives one approval before the lock; the filler still delivers QUSDC. |
+| Later | **Solana.** USDC on Solana through an escrow program with the same hash lock and permissionless refund. The contracts today are EVM-only, so this is a new program and a Solana signer in the widget. |
 | Later | **Batch rebalancing through QIE's official route,** timed to cheap Ethereum gas: the filler already prices it ([`docs/economics`](docs/economics/README.md)). |
 
 ## Hackathon
 
-- **Tracks:**
-  - **DeFi & Financial Infrastructure:** "payments… remittance… tools that move real value on-chain". Landfall moves real USDC into QIE and back, on mainnet.
-  - **Developer Infrastructure & Tooling:** "SDKs, APIs". Landfall ships a widget and an SDK on npm, a public quote API and an adapter interface for QIE apps.
+- **Demo video:** [youtu.be/L5W-15oTZ_w](https://youtu.be/L5W-15oTZ_w).
+- **Track:**
+  - **Submitted under Developer Infrastructure & Tooling:** "SDKs, APIs, analytics, security, integrations". Landfall ships a widget and an SDK on npm, a public quote API, an adapter interface for QIE apps, and example apps in React, Vue and plain HTML.
+  - **Also fits DeFi & Financial Infrastructure:** "Stablecoin payments, Remittance". Landfall moves real USDC into QIE and back, on mainnet.
 - **On QIE, mainnet:** QUSDC, QIE IDs (both registries), QIE gas delivery and an independent QIE app (Imole), with 11 settled or refunded mainnet intents. Every one is checkable from the chain with `node scripts/check-live.mjs`.
 - **Built during the hackathon:** every commit is from 2026-11-27 on; the build window ran 2026-08-01 to 11-30.
 - **AI-assisted:** written with Claude Code. The design, the scope and every decision on what to deploy and spend were the author's.
@@ -333,6 +336,10 @@ Targets, not results. They track the milestones the hackathon's second payout is
 | `scripts/` | Deploy, verify, keys, fork validation, and `check-live.mjs` |
 | `docs/` | Security model, economics, validation, and `results/`: every fork run, testnet campaign, baseline and mainnet intent |
 | `examples/` | Sureword, a static checkout and an Imole top-up, all on the public widget |
+
+## Contact
+
+Partnerships, integrations and questions: [bossfemzy10@gmail.com](mailto:bossfemzy10@gmail.com).
 
 ## License
 

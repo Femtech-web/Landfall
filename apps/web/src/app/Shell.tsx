@@ -132,6 +132,12 @@ export function Shell() {
               <Link to="/docs/integrations">Integrations</Link>
               <Link to="/docs">Documentation</Link>
             </div>
+            <div>
+              <p className="eyebrow">Contact</p>
+              <a href="mailto:bossfemzy10@gmail.com">bossfemzy10@gmail.com</a>
+              <a href="https://github.com/Femtech-web/Landfall" target="_blank" rel="noreferrer">GitHub</a>
+              <a href="https://youtu.be/L5W-15oTZ_w" target="_blank" rel="noreferrer">Demo video</a>
+            </div>
           </div>
         </div>
         <div className={`container ${styles.legal}`}>

@@ -14,16 +14,16 @@ QUSDC is the stablecoin QIE applications accept. Landfall delivers what the dest
 
 **What does it cost, and who pays for gas?**
 You pay one fee in USDC, itemized before you sign, and it covers every cost the intent creates:
-- Base gas for the lock and the filler's repayment, including Base's L1 data fee.
+- Gas on the chain you pay from, for the lock and the filler's repayment, including any L1 data fee.
 - QIE gas for the delivery.
 - The gas grant to your browser's one-time claim key.
 - The QIE delivered to you for gas, if you asked for it.
-- 0.25% for moving repaid USDC back to QIE in bulk.
+- Your share of the gas for moving repaid USDC back to QIE in bulk: one cycle's cost, spread over a 25 USDC batch.
 - A 0.1% margin, at least 0.002 USDC.
 
-Network costs are priced from live mainnet conditions: Chainlink's ETH/USD on Base, the QIE price, and both chains' gas prices. The sandbox quotes the same way, so it shows what mainnet would charge.
+Network costs are priced from live mainnet conditions: Chainlink's ETH/USD on Base, the QIE price, and each chain's gas price. The sandbox quotes the same way, so it shows what mainnet would charge.
 
-Nobody subsidizes an intent and nothing needs topping up for users. The filler fronts liquidity and gas on QIE and is repaid with your USDC on Base minutes later. Like any market maker or bridge relayer, it periodically moves that USDC back to QIE in bulk. The rebalancing line is that cost.
+Nobody subsidizes an intent and nothing needs topping up for users. The filler fronts liquidity and gas on QIE and is repaid with your USDC on the chain you paid from, minutes later. Like any market maker or bridge relayer, it periodically moves that USDC back to QIE in bulk. The rebalancing line is that cost.
 
 **Do I have to take the QIE for gas?**
 No. Arrive includes it by default, because landing on QIE without gas is the problem it solves. For Pay and Actions it is off by default, and you can switch it on if you plan to transact on QIE afterwards. Either way the review shows exactly what it costs.

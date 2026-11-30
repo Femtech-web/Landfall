@@ -98,7 +98,7 @@ const STEPS: Step[] = [
     time: "2 min",
     body: (
       <p>
-        The <Link to="/transparency">Transparency</Link> page links every mainnet receipt: from Base and from Ethereum, into Imole, a forced fallback, and back out of QIE. It
+        The <Link to="/transparency">Transparency</Link> page links every mainnet receipt: from Base, Ethereum, Arbitrum and OP Mainnet, to a QIE ID, into Imole, a forced fallback, and back out of QIE. It
         separates local, fork, testnet and mainnet results. Fork suites run the contracts against real USDC on Base and real QUSDC, QIE ID and Imole on QIE, and every
         defect that live conditions exposed is written up with its fix.
       </p>
@@ -107,7 +107,7 @@ const STEPS: Step[] = [
 ];
 
 const CODE = [
-  ["contracts/evm/src/source/SourceEscrow.sol", "Base: lock via one EIP-3009 signature, claim with the secret, permissionless refund"],
+  ["contracts/evm/src/source/SourceEscrow.sol", "Base, Ethereum, Arbitrum, OP: lock via one EIP-3009 signature, claim with the secret, permissionless refund"],
   ["contracts/evm/src/destination/DestinationExecutor.sol", "QIE: fill, claim (execute or deliver), refund; no owner"],
   ["packages/sdk/src/decide.ts", "The depositor's safety rules: when the browser may reveal, in one pure function"],
   ["services/filler/src/engine.ts", "Filler, relayer and keeper: lock, fill, redeem, refund, resubmit leaked claims"],
