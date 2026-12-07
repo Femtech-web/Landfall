@@ -75,7 +75,8 @@ export function actionOf(draft: Draft, network: NetworkProfile, account: Address
 /** The send flow shared by the full app and the embedded widget. */
 export function SendFlow({ network: base, initial, onSubmitted, compact, lockKind }: { network: NetworkProfile; initial: Draft; onSubmitted(session: Session): void; compact?: boolean; lockKind?: boolean }) {
   const [draft, setDraft] = useState<Draft>(initial);
-  const network = withSource(base, draft.source as SourceProfile["key"]);
+  // Memoized: the hooks below restart their polling whenever this object changes identity.
+  const network = useMemo(() => withSource(base, draft.source as SourceProfile["key"]), [base, draft.source]);
   const wallet = useWallet();
   const relayer = useRelayer(network);
   const balance = useUsdcBalance(network, wallet.account);
